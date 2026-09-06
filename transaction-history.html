@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transaction History — Maslog Cold Spring</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="staff.css?v=7" />
+  <link rel="stylesheet" href="staff-extra.css?v=5" />
+  <link rel="stylesheet" href="date-range.css?v=2" />
+  <script src="portal-nav.js?v=2" defer></script>
+  <script src="staff-logout.js" defer></script>
+  <script src="date-range.js?v=2" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M17 8C8 10 5.9 16.17 3.82 21.67L5.71 22l1-2.3A24.09 24.09 0 0 0 12 17c5-3 7-8 7-11a3 3 0 0 0-2-2.82M9.09 17c2.46-2.71 4.91-4.94 8.54-6.68C16.91 14.87 13.54 16.62 9.09 17m8.4-11.57A1 1 0 0 1 19 6c0 1.91-1.02 5.07-3.16 7.72C12.91 10.35 10.18 8.29 6.39 7.41c1.56-.57 3.28-.91 5.11-.91 2.2 0 4.34.46 6-.1Z"/></svg>
+        </div>
+        <div>
+          <h1>Maslog Cold Spring</h1>
+          <p>Staff Portal</p>
+        </div>
+      </div>
+      <p class="menu-label">Main Menu</p>
+      <nav class="nav">
+        <a href="staff-dashboard.html"><svg viewBox="0 0 24 24"><path d="M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M12 2v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="M2 12h2"/><path d="m4.93 19.07 1.41-1.41"/><path d="M19.07 4.93l-1.41 1.41"/><path d="M20 12h2"/><path d="M12 20v2"/><path d="m16 16 3 3"/><path d="M12 13v5"/></svg>Dashboard</a>
+        <a href="staff-dashboard.html"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Staff Account</a>
+        <a href="staff-dashboard.html"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>User Management</a>
+        <a href="staff-dashboard.html"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>Sales Monitoring</a>
+        <a href="staff-dashboard.html"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>Revenue Report</a>
+        <a href="online-booking.html"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>Online Booking</a>
+        <a href="walk-in-transaction.html"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>Walk-In Transaction</a>
+        <a class="active" href="transaction-history.html"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Transaction History</a>
+        <a href="staff-dashboard.html"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 1v2"/><path d="M12 21v2"/><path d="m4.22 4.22 1.42 1.42"/><path d="m18.36 18.36 1.42 1.42"/><path d="M1 12h2"/><path d="M21 12h2"/><path d="m4.22 19.78 1.42-1.42"/><path d="m18.36 5.64 1.42-1.42"/></svg>System Configuration</a>
+        </nav>
+      <a class="btn-logout" href="index.html"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Log-Out</a>
+    </aside>
+
+    <main class="main">
+      <header class="hero">
+        <div class="page-title">
+          <h2>Transaction History</h2>
+          <p>Search and review past receipts and payments.</p>
+        </div>
+        <div class="top-actions">
+          <form class="search-group" onsubmit="return false;">
+            <div class="field">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input type="search" placeholder="Search transactions, customers..." />
+            </div>
+            <button class="btn-search" type="submit">SEARCH</button>
+          </form>
+          <div class="profile">
+            <div class="avatar-fallback">AB</div>
+            <div><strong>Arianne B.</strong><span>Staff</span></div>
+          </div>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="stats-row cols-4">
+          <article class="stat-card colored blue">
+            <p class="label">All Transactions</p>
+            <p class="value" id="statAllTx">0</p>
+          </article>
+          <article class="stat-card colored green">
+            <p class="label">Online Bookings</p>
+            <p class="value" id="statOnlineTx">0</p>
+          </article>
+          <article class="stat-card colored teal">
+            <p class="label">Walk-in</p>
+            <p class="value" id="statWalkInTx">0</p>
+          </article>
+          <article class="stat-card colored orange">
+            <p class="label">Total Amount</p>
+            <p class="value" id="statTotalTx">PHP 0</p>
+          </article>
+        </section>
+
+        <form class="filters" onsubmit="return false;">
+          <div class="filter-field" style="flex:1;min-width:180px;">
+            <label for="txQuery">Search</label>
+            <input id="txQuery" type="search" placeholder="MS-2026-0001" />
+          </div>
+          <div class="filter-field date-range-field" data-date-range data-default="week">
+            <label>Date Range</label>
+            <div class="date-range">
+              <select data-preset-select aria-label="Date range">
+                <option value="day">Day</option>
+                <option value="week">Week</option>
+                <option value="month">Month</option>
+                <option value="custom">Custom</option>
+              </select>
+              <div class="date-range-custom">
+                <input type="date" data-from aria-label="From date" />
+                <span>to</span>
+                <input type="date" data-to aria-label="To date" />
+              </div>
+              <p class="date-range-label" data-label></p>
+            </div>
+          </div>
+          <div class="filter-field">
+            <label for="txType">Type</label>
+            <select id="txType">
+              <option>All Type</option>
+              <option>Online Booking</option>
+              <option>Walk-in</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-dark">
+            <svg viewBox="0 0 24 24"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>
+            Apply
+          </button>
+          <button type="button" class="btn btn-primary" id="exportExcel">
+            <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+            Export Excel
+          </button>
+        </form>
+
+        <section class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date &amp; Time</th>
+                  <th>Receipt ID</th>
+                  <th>Customer</th>
+                  <th>Source</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="txHistoryBody"></tbody>
+              <tfoot><tr><th colspan="4">Total Earnings</th><th id="historyTotalEarnings">₱0</th><td></td></tr></tfoot>
+            </table>
+          </div>
+          <div class="pagination">
+            <p class="info">Showing 6 of 184 transactions</p>
+            <div class="pages">
+              <button type="button" aria-label="Previous">‹</button>
+              <button type="button" class="active">1</button>
+              <button type="button">2</button>
+              <button type="button">3</button>
+              <button type="button" aria-label="Next">›</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <dialog id="exportPreview" aria-labelledby="exportPreviewTitle">
+    <div class="export-preview-head">
+      <h2 id="exportPreviewTitle">Transaction History Preview</h2>
+      <button type="button" id="closeExportPreview" aria-label="Close preview">&times;</button>
+    </div>
+    <p>Review the selected transactions before downloading. Total earnings include completed walk-ins and checked-in online bookings.</p>
+    <div class="table-wrap" id="exportPreviewTable"></div>
+    <div class="export-preview-actions"><button type="button" class="btn btn-primary" id="confirmExport">Download Excel</button></div>
+  </dialog>
+  <style>
+    #exportPreview { box-sizing: border-box; width: min(1000px, calc(100vw - 32px)); max-height: 90vh; overflow: auto; margin: auto; border: 0; border-radius: 16px; padding: 1.5rem; color: #1b4332; }
+    #exportPreview::backdrop { background: rgba(8, 28, 18, 0.6); }
+    .export-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    #closeExportPreview { border: 0; background: #eef5f0; border-radius: 50%; width: 36px; height: 36px; font-size: 1.5rem; cursor: pointer; flex-shrink: 0; }
+    #exportPreview p { margin: 1rem 0; line-height: 1.5; }
+    .export-preview-actions { display: flex; justify-content: flex-end; margin-top: 1rem; }
+    #exportPreview tfoot, .table-wrap tfoot { background: #e8f8ef; font-weight: 700; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script src="maslog-db.js"></script>
+  <script>
+    const txBody = document.getElementById("txHistoryBody");
+    const txQuery = document.getElementById("txQuery");
+    const headerSearch = document.querySelector(".top-actions .search-group input[type='search']");
+    const txType = document.getElementById("txType");
+    const session = MaslogConfig.getSession();
+    const isStaffSession = session?.role === "staff";
+    let adminTransactions = [];
+    let visibleTransactions = [];
+
+    function money(n) {
+      return MaslogDB.formatMoney ? MaslogDB.formatMoney(n) : "PHP " + Number(n || 0).toLocaleString("en-PH");
+    }
+
+    function dateTimeLabel(value) {
+      if (!value) return "";
+      return new Date(value).toLocaleString("en-PH", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+    }
+
+    function tagClass(source, status) {
+      const s = String(status || "").toLowerCase();
+      if (source === "Online Booking") return "cottage";
+      if (s === "completed" || s === "paid" || s === "confirmed") return "paid";
+      if (s === "cancelled" || s === "void" || s === "rejected") return "void";
+      return "entrance";
+    }
+
+    function dateKey(value) {
+      if (!value) return "";
+      const raw = String(value);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+      const d = new Date(value);
+      if (Number.isNaN(d.getTime())) return raw.slice(0, 10);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function parseLocalDateKey(key) {
+      if (!key) return null;
+      const [y, m, d] = String(key).slice(0, 10).split("-").map(Number);
+      if (!y || !m || !d) return null;
+      return new Date(y, m - 1, d);
+    }
+
+    function getActiveRange() {
+      const root = document.querySelector("[data-date-range]");
+      const from = parseLocalDateKey(root?.dataset.from);
+      const to = parseLocalDateKey(root?.dataset.to);
+      if (to) to.setHours(23, 59, 59, 999);
+      return { from, to };
+    }
+
+    function isInActiveRange(tx) {
+      const reportDate = new URLSearchParams(location.search).get("date");
+      if (reportDate) return dateKey(tx.date) === reportDate;
+      const { from, to } = getActiveRange();
+      if (!from || !to) return true;
+      const d = parseLocalDateKey(dateKey(tx.date));
+      return !!d && d >= from && d <= to;
+    }
+
+    function updateTxStats(list) {
+      document.getElementById("statAllTx").textContent = list.length;
+      document.getElementById("statOnlineTx").textContent = list.filter((t) => t.source === "Online Booking").length;
+      document.getElementById("statWalkInTx").textContent = list.filter((t) => t.source === "Walk-in").length;
+      document.getElementById("statTotalTx").textContent = money(list.filter(MaslogDB.isRevenueTransaction).reduce((sum, t) => sum + Number(t.total || 0), 0));
+      document.getElementById("historyTotalEarnings").textContent = money(totalEarnings(list));
+    }
+
+    function getFilteredTransactions() {
+      const q = String(txQuery.value || headerSearch?.value || "").trim().toLowerCase();
+      const source = txType.value.toLowerCase();
+      return adminTransactions.filter((t) => {
+        const text = [t.code, t.customer, t.source, t.type, t.status].join(" ").toLowerCase();
+        const matchesText = !q || text.includes(q);
+        const matchesSource = source === "all type" || t.source.toLowerCase() === source;
+        return matchesText && matchesSource && isInActiveRange(t);
+      });
+    }
+
+    function renderTransactions() {
+      const filtered = getFilteredTransactions();
+      visibleTransactions = filtered;
+      updateTxStats(filtered);
+
+      if (!filtered.length) {
+        txBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#6b7280;padding:1.2rem;">No online or walk-in history found in the database</td></tr>';
+        document.querySelector(".pagination .info").textContent = "Showing 0 transactions";
+        return;
+      }
+
+      txBody.innerHTML = filtered.map((t) => `
+        <tr data-date="${dateKey(t.date)}">
+          <td>${dateTimeLabel(t.date)}</td>
+          <td><span class="link-id">${t.code || ""}</span></td>
+          <td>${t.customer || ""}</td>
+          <td><span class="tag ${tagClass(t.source, t.status)}">${t.source}</span></td>
+          <td>${money(t.total)}</td>
+          <td><span class="tag ${tagClass(t.source, t.status)}">${t.status || ""}</span></td>
+        </tr>
+      `).join("");
+      document.querySelector(".pagination .info").textContent = `Showing ${filtered.length} transaction${filtered.length !== 1 ? "s" : ""}`;
+    }
+
+    function excelCell(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    let exportSnapshot = [];
+    const exportPreview = document.getElementById("exportPreview");
+
+    function totalEarnings(rows) {
+      return rows.filter(MaslogDB.isRevenueTransaction).reduce((sum, t) => sum + Number(t.total || 0), 0);
+    }
+
+    function showExportPreview() {
+      const rows = getFilteredTransactions();
+      if (!rows.length) {
+        alert("No transactions to export.");
+        return;
+      }
+      exportSnapshot = rows.map((row) => ({ ...row }));
+      document.getElementById("exportPreviewTable").innerHTML = exportTable(exportSnapshot, true);
+      exportPreview.showModal();
+    }
+
+    function exportTable(rows, preview = false) {
+      const tableRows = rows.map((t) => `
+        <tr>
+          <td>${excelCell(dateTimeLabel(t.date))}</td>
+          <td>${excelCell(t.code)}</td>
+          <td>${excelCell(t.customer)}</td>
+          <td>${excelCell(t.source)}</td>
+          <td>${preview ? excelCell(money(t.total)) : Number(t.total || 0)}</td>
+          <td>${excelCell(t.status)}</td>
+        </tr>`).join("");
+      const total = preview ? excelCell(money(totalEarnings(rows))) : totalEarnings(rows);
+      return `<table border="1"><thead><tr><th>Date & Time</th><th>Receipt ID</th><th>Customer</th><th>Source</th><th>Amount</th><th>Status</th></tr></thead><tbody>${tableRows}</tbody><tfoot><tr><th colspan="4">Total Earnings</th><th>${total}</th><td></td></tr></tfoot></table>`;
+    }
+
+    function exportVisibleTransactions() {
+      if (!exportSnapshot.length) return;
+      const html = `<!doctype html><html><head><meta charset="UTF-8"></head><body>${exportTable(exportSnapshot)}</body></html>`;
+      const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `maslog-transactions-${new Date().toISOString().slice(0, 10)}.xls`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    txQuery.addEventListener("input", () => {
+      if (headerSearch) headerSearch.value = txQuery.value;
+      renderTransactions();
+    });
+    headerSearch?.addEventListener("input", () => {
+      txQuery.value = headerSearch.value;
+      renderTransactions();
+    });
+    txType.addEventListener("change", renderTransactions);
+    document.querySelector("[data-date-range]")?.addEventListener("daterangechange", renderTransactions);
+    document.getElementById("exportExcel").addEventListener("click", showExportPreview);
+    document.getElementById("closeExportPreview").addEventListener("click", () => exportPreview.close());
+    document.getElementById("confirmExport").addEventListener("click", exportVisibleTransactions);
+
+    async function initTransactionMonitor() {
+      try {
+        adminTransactions = isStaffSession && MaslogDB.listStaffTransactions
+          ? await MaslogDB.listStaffTransactions()
+          : await MaslogDB.listAdminTransactions();
+        updateTxStats(adminTransactions);
+        renderTransactions();
+      } catch (err) {
+        txBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#b42318;padding:1.2rem;">${err.message || "Failed to load transaction history"}</td></tr>`;
+      }
+    }
+    initTransactionMonitor();
+    MaslogDB.watchTransactions(initTransactionMonitor);
+  </script>
+</body>
+</html>
+
