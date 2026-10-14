@@ -31,7 +31,8 @@ db.listAdminWalkIns = async () => [
   assert.equal(online.date, '2026-09-07T03:00:00Z', 'Revenue belongs to the check-in date');
   assert.equal(online.entranceTotal, 160, 'Historical fees must survive rate changes');
   assert.equal(online.propertyTotal, 340);
-  assert.equal(rows.filter(db.isRevenueTransaction).reduce((sum, row) => sum + row.total, 0), 800);
+  assert.equal(db.revenueAmount(online), 500, 'Checked-in online bookings report their collected amount');
+  assert.equal(rows.filter(db.isRevenueTransaction).reduce((sum, row) => sum + db.revenueAmount(row), 0), 800);
   const staff = await db.listStaffTransactions();
   assert.equal(staff.length, 2);
   assert.ok(staff.some(row => row.source === 'Online Booking'));

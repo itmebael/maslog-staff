@@ -10,13 +10,12 @@
   <link rel="stylesheet" href="staff.css?v=7" />
   <link rel="stylesheet" href="staff-extra.css?v=5" />
   <link rel="stylesheet" href="date-range.css?v=2" />
-  <script src="portal-nav.js?v=2" defer></script>
+  <script src="portal-nav.js?v=3" defer></script>
   <script src="staff-logout.js" defer></script>
   <script src="date-range.js?v=2" defer></script>
   <style>
     .monitor-only { display: none !important; }
-    #bookingBody .actions,
-    #bookingBody td:nth-child(9) {
+    #bookingBody .actions {
       display: none !important;
     }
     #bookingBody tr[data-code] { cursor: pointer; }
@@ -93,6 +92,10 @@
     }
     .booking-visitor-list { margin: 0; padding-left: 1.2rem; color: #1b4332; }
     .booking-visitor-list li + li { margin-top: 0.35rem; }
+    .booking-guest-id { margin-top: 0.5rem; }
+    .booking-guest-id summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; }
+    .booking-guest-id-image { display: block; max-width: 100%; max-height: 320px; margin-top: 0.5rem; object-fit: contain; }
+    .booking-guest-id-message { margin-top: 0.35rem; font-size: 0.8rem; color: #7f8c8d; }
     .booking-receipt-image { display: block; max-width: 100%; max-height: 480px; margin-top: 0.5rem; object-fit: contain; }
     .booking-modal-actions {
       display: none;
@@ -125,7 +128,7 @@
     }
   </style>
 </head>
-<body>
+<body class="responsive-header">
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
@@ -199,8 +202,8 @@
             <label for="searchBooking">Search Booking</label>
             <input id="searchBooking" type="search" placeholder="ID, name, or contact..." />
           </div>
-          <div class="filter-field date-range-field" data-date-range data-default="month">
-            <label>Date Range</label>
+          <div class="filter-field date-range-field" data-date-range data-default="day">
+            <label>Booked On Date Range</label>
             <div class="date-range">
               <select data-preset-select aria-label="Date range">
                 <option value="day">Day</option>
@@ -243,11 +246,12 @@
                   <th>Booking ID</th>
                   <th>Customer</th>
                   <th>Contact</th>
-                  <th>Date</th>
+                  <th>Visit Date</th>
+                  <th>Booked On</th>
                   <th>Package / Service</th>
                   <th>Guests</th>
                   <th>Status</th>
-                  <th>Amount</th>
+                  <th>Amount Paid</th>
                 </tr>
               </thead>
               <tbody id="bookingBody"></tbody>
@@ -270,13 +274,13 @@
       <div class="booking-modal-actions" id="bookingModalActions">
         <button type="button" class="booking-action-btn reject" id="rejectBookingBtn">Reject</button>
         <button type="button" class="booking-action-btn release" id="releaseBookingBtn">Release Cottage</button>
-        <button type="button" class="booking-action-btn accept" id="acceptBookingBtn">Accept</button>
+        <button type="button" class="booking-action-btn accept" id="confirmAmountBtn">Confirm Amount</button>
       </div>
     </article>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js"></script>
-  <script src="maslog-db.js"></script>
+  <script src="supabase-config.js?v=3"></script>
+  <script src="maslog-db.js?v=3"></script>
   <script>
     const bookingBody = document.getElementById("bookingBody");
     const statusFilter = document.getElementById("bookStatus");
@@ -286,7 +290,7 @@
     const bookingDetailBody = document.getElementById("bookingDetailBody");
     const closeBookingModal = document.getElementById("closeBookingModal");
     const bookingModalActions = document.getElementById("bookingModalActions");
-    const acceptBookingBtn = document.getElementById("acceptBookingBtn");
+    const confirmAmountBtn = document.getElementById("confirmAmountBtn");
     const rejectBookingBtn = document.getElementById("rejectBookingBtn");
     const releaseBookingBtn = document.getElementById("releaseBookingBtn");
     let adminBookings = [];
@@ -299,6 +303,15 @@
     function dateLabel(date) {
       if (!date) return "";
       return new Date(String(date).slice(0, 10) + "T12:00:00").toLocaleDateString("en-PH", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
+    }
+
+    function bookedOnLabel(date) {
+      if (!date) return "";
+      return new Date(date).toLocaleDateString("en-PH", {
         month: "short",
         day: "numeric",
         year: "numeric",
@@ -326,8 +339,13 @@
 
     function getActiveRange() {
       const root = document.querySelector("[data-date-range]");
-      const from = parseLocalDateKey(root?.dataset.from);
-      const to = parseLocalDateKey(root?.dataset.to);
+      let from = parseLocalDateKey(root?.dataset.from);
+      let to = parseLocalDateKey(root?.dataset.to);
+      if (!from || !to) {
+        const now = new Date();
+        from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        to = new Date(from);
+      }
       if (to) to.setHours(23, 59, 59, 999);
       return { from, to };
     }
@@ -335,7 +353,7 @@
     function isInActiveRange(booking) {
       const { from, to } = getActiveRange();
       if (!from || !to) return true;
-      const d = parseLocalDateKey(dateKey(booking.date));
+      const d = parseLocalDateKey(dateKey(booking.createdAt));
       return !!d && d >= from && d <= to;
     }
 
@@ -373,6 +391,10 @@
         `${booking.seniors || 0} senior/PWD`,
       ].join(" / ");
 
+      const currentStatus = String(booking.status || "").toLowerCase();
+      const hasCheckedIn = !!booking.checkedInAt || currentStatus === "completed";
+      const showAmountPaid = ["confirmed", "approved"].includes(currentStatus) || hasCheckedIn;
+
       const fields = [
         ["Booking ID", booking.code || "-"],
         ["Customer", booking.customer || "-"],
@@ -383,7 +405,8 @@
         ["Booking Status", booking.status || "pending"],
         ["Payment Status", booking.paymentStatus || "pending"],
         ["Payment Method", paymentLabel(booking.payment)],
-        ["Amount", money(booking.total)],
+        ["Booking Total", money(booking.total)],
+        ...(showAmountPaid ? [["Amount Paid", booking.amountPaid == null ? "Not recorded" : money(booking.amountPaid)]] : []),
         ["Submitted", booking.createdAt ? new Date(booking.createdAt).toLocaleString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "-"],
         ["Notes", booking.notes || "-", "span-2"],
       ];
@@ -404,11 +427,12 @@
         receiptCell.innerHTML = '<span>GCash Receipt</span><strong>Loading receipt...</strong>';
         bookingDetailBody.appendChild(receiptCell);
       }
-      const currentStatus = String(booking.status || "").toLowerCase();
       const isPending = currentStatus === "pending";
       const isConfirmed = currentStatus === "confirmed" || currentStatus === "approved";
-      bookingModalActions.classList.toggle("open", isPending || isConfirmed);
-      acceptBookingBtn.hidden = !isPending;
+      const needsAmountConfirmation = booking.amountPaid == null || Number(booking.amountPaid) < Number(booking.total || 0);
+      const canConfirmAmount = isPending || (isConfirmed && needsAmountConfirmation);
+      bookingModalActions.classList.toggle("open", canConfirmAmount || isConfirmed);
+      confirmAmountBtn.hidden = !canConfirmAmount;
       rejectBookingBtn.hidden = !isPending;
       releaseBookingBtn.hidden = !isConfirmed;
       bookingModal.classList.add("open");
@@ -422,6 +446,31 @@
             .sort((a, b) => String(a.guest_type).localeCompare(String(b.guest_type)) || a.guest_index - b.guest_index)
             .map((guest) => `<li>${escapeHtml(guest.guest_name || "Name not provided")} (${escapeHtml(labels[guest.guest_type] || guest.guest_type)})</li>`).join("") + '</ol>'
           : '<strong>No visitor names recorded.</strong>');
+        visitorCell.querySelectorAll("li").forEach((item, index) => {
+          const guest = details.visitors[index];
+          const idImage = String(guest.idImage || "");
+          if (/^(https?:\/\/|data:image\/(png|jpe?g|webp|gif);base64,)/i.test(idImage)) {
+            const preview = document.createElement("details");
+            preview.className = "booking-guest-id";
+            const summary = document.createElement("summary");
+            summary.textContent = "View uploaded guest ID";
+            const img = document.createElement("img");
+            img.className = "booking-guest-id-image";
+            img.alt = `Uploaded ID for ${guest.guest_name || "guest"}`;
+            img.loading = "lazy";
+            img.onerror = () => { img.replaceWith(document.createTextNode("Guest ID image could not be loaded.")); };
+            img.src = idImage;
+            preview.append(summary, img);
+            item.appendChild(preview);
+          } else {
+            const message = document.createElement("p");
+            message.className = "booking-guest-id-message";
+            message.textContent = guest.hasId
+              ? "This older guest ID is unavailable on this device. Please request another copy."
+              : "No guest ID uploaded.";
+            item.appendChild(message);
+          }
+        });
         receiptCell.innerHTML = '<span>GCash Receipt</span>';
         const receipt = String(details.receipt || "");
         if (/^(https?:\/\/|data:image\/(png|jpe?g|webp|gif);base64,)/i.test(receipt)) {
@@ -453,17 +502,33 @@
 
     async function changeSelectedBookingStatus(status) {
       if (!selectedBooking?.id) return;
-      const buttons = [acceptBookingBtn, rejectBookingBtn, releaseBookingBtn];
+      const buttons = [confirmAmountBtn, rejectBookingBtn, releaseBookingBtn];
       buttons.forEach((btn) => (btn.disabled = true));
       try {
         await MaslogDB.updateBookingStatus(selectedBooking.id, status);
         adminBookings = await MaslogDB.listAdminBookings();
-        updateBookingStats(adminBookings);
         renderBookings();
         window.dispatchEvent(new Event("maslog:booking-status-changed"));
         closeDetails();
       } catch (err) {
         alert(err.message || "Failed to update booking status");
+      } finally {
+        buttons.forEach((btn) => (btn.disabled = false));
+      }
+    }
+
+    async function confirmSelectedBookingAmount() {
+      if (!selectedBooking?.id) return;
+      const buttons = [confirmAmountBtn, rejectBookingBtn, releaseBookingBtn];
+      buttons.forEach((btn) => (btn.disabled = true));
+      try {
+        await MaslogDB.confirmBookingAmount(selectedBooking.id, selectedBooking.total);
+        adminBookings = await MaslogDB.listAdminBookings();
+        renderBookings();
+        window.dispatchEvent(new Event("maslog:booking-status-changed"));
+        closeDetails();
+      } catch (err) {
+        alert(err.message || "Failed to confirm booking amount");
       } finally {
         buttons.forEach((btn) => (btn.disabled = false));
       }
@@ -479,28 +544,31 @@
     function renderBookings() {
       const q = String(bookingSearch.value || headerSearch?.value || "").trim().toLowerCase();
       const wantedStatus = statusFilter.value.toLowerCase();
-      const filtered = adminBookings.filter((b) => {
+      const rangeFiltered = adminBookings.filter(isInActiveRange);
+      updateBookingStats(rangeFiltered);
+      const filtered = rangeFiltered.filter((b) => {
         const text = [b.code, b.customer, b.contact, b.propertyName].join(" ").toLowerCase();
         const matchesText = !q || text.includes(q);
         const matchesStatus = wantedStatus === "all status" || String(b.status).toLowerCase() === wantedStatus;
-        return matchesText && matchesStatus && isInActiveRange(b);
+        return matchesText && matchesStatus;
       });
 
       if (!filtered.length) {
-        bookingBody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#6b7280;padding:1.2rem;">No online bookings found in the database</td></tr>';
+        bookingBody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#6b7280;padding:1.2rem;">No online bookings found in the database</td></tr>';
         return;
       }
 
       bookingBody.innerHTML = filtered.map((b) => `
-        <tr data-code="${escapeHtml(b.code || "")}" data-date="${dateKey(b.date)}" tabindex="0">
+        <tr data-code="${escapeHtml(b.code || "")}" data-date="${dateKey(b.createdAt)}" tabindex="0">
           <td class="link-id">${escapeHtml(b.code || "")}</td>
           <td>${escapeHtml(b.customer || "")}</td>
           <td>${escapeHtml(b.contact || "")}</td>
           <td>${dateLabel(b.date)}</td>
+          <td>${bookedOnLabel(b.createdAt)}</td>
           <td>${escapeHtml(b.propertyName || "")}</td>
           <td>${b.guests || 0}</td>
           <td><span class="tag ${statusClass(b.status)}">${escapeHtml(b.status || "pending")}</span></td>
-          <td>${money(b.total)}</td>
+          <td>${b.amountPaid == null ? "Not recorded" : money(b.amountPaid)}</td>
         </tr>
       `).join("");
 
@@ -525,7 +593,7 @@
     });
     statusFilter.addEventListener("change", renderBookings);
     document.querySelector("[data-date-range]")?.addEventListener("daterangechange", renderBookings);
-    acceptBookingBtn.addEventListener("click", () => changeSelectedBookingStatus("confirmed"));
+    confirmAmountBtn.addEventListener("click", confirmSelectedBookingAmount);
     rejectBookingBtn.addEventListener("click", () => changeSelectedBookingStatus("cancelled"));
     releaseBookingBtn.addEventListener("click", () => {
       if (confirm("Release this cottage and mark the booking completed?")) {
@@ -543,10 +611,9 @@
     (async function initBookingMonitor() {
       try {
         adminBookings = await MaslogDB.listAdminBookings();
-        updateBookingStats(adminBookings);
         renderBookings();
       } catch (err) {
-        bookingBody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#b42318;padding:1.2rem;">${err.message || "Failed to load online bookings"}</td></tr>`;
+        bookingBody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#b42318;padding:1.2rem;">${escapeHtml(err.message || "Failed to load online bookings")}</td></tr>`;
       }
     })();
   </script>

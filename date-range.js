@@ -37,17 +37,21 @@
     return new Date(y, m - 1, d);
   }
 
+  function capAtToday(date) {
+    const today = startOfDay(new Date());
+    return date > today ? today : date;
+  }
+
   function rangeFor(preset, fromEl, toEl) {
     const now = new Date();
     if (preset === "day") {
       return { from: startOfDay(now), to: endOfDay(now), label: "Today · " + fmt(now) };
     }
     if (preset === "week") {
+      const to = endOfDay(now);
       const from = startOfDay(now);
-      from.setDate(from.getDate() - from.getDay());
-      const to = endOfDay(new Date(from));
-      to.setDate(from.getDate() + 6);
-      return { from, to, label: "This week · " + fmt(from) + " – " + fmt(to) };
+      from.setDate(from.getDate() - 6);
+      return { from, to, label: "Last 7 days · " + fmt(from) + " – " + fmt(to) };
     }
     if (preset === "month") {
       const from = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -58,8 +62,8 @@
         label: "This month · " + from.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
       };
     }
-    let from = parseInputDate(fromEl?.value) || startOfDay(now);
-    let to = parseInputDate(toEl?.value) || endOfDay(now);
+    let from = capAtToday(parseInputDate(fromEl?.value) || startOfDay(now));
+    let to = capAtToday(parseInputDate(toEl?.value) || endOfDay(now));
     if (to < from) {
       const tmp = from;
       from = to;
@@ -132,6 +136,9 @@
       customBox.appendChild(applyCustomBtn);
     }
     const initial = root.dataset.default || "day";
+    const today = toInputDate(new Date());
+    fromEl?.setAttribute("max", today);
+    toEl?.setAttribute("max", today);
     select.value = initial;
 
     function apply(preset) {

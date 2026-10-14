@@ -10,10 +10,33 @@
   <link rel="stylesheet" href="staff.css?v=7" />
   <link rel="stylesheet" href="staff-extra.css?v=5" />
   <script>localStorage.setItem("portal", "staff");</script>
-  <script src="portal-nav.js?v=2" defer></script>
+  <script src="portal-nav.js?v=3" defer></script>
   <script src="staff-logout.js" defer></script>
   <style>
     .brand p { color: #76c893; }
+
+    .hero {
+      height: auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+      align-content: start;
+      gap: 1.25rem;
+    }
+    .hero .page-title { min-width: 0; }
+    .hero .page-title p { max-width: 34rem; line-height: 1.5; }
+    .top-actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+      width: 100%;
+    }
+    .search-group { width: 100%; max-width: none; min-width: 0; order: initial; }
+    .search-group input { width: 100%; min-height: 44px; }
+    .btn-search { min-height: 44px; }
+    .profile { min-width: 0; max-width: 100%; width: auto; justify-self: end; }
+    .profile .avatar-fallback { flex-shrink: 0; }
+    .profile > div:last-child { min-width: 0; }
+    .profile strong { overflow-wrap: anywhere; }
+    .profile span { display: block; margin-top: 0.15rem; }
 
     .qr-layout {
       display: grid;
@@ -308,8 +331,28 @@
       color: rgba(255, 255, 255, 0.65);
     }
 
+    @media (max-width: 1200px) {
+      .hero { grid-template-columns: minmax(0, 1fr); }
+      .top-actions { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+      .search-group { grid-row: auto; }
+    }
+
     @media (max-width: 960px) {
       .qr-layout { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 600px) {
+      .hero { padding-bottom: 1.5rem; gap: 1rem; }
+      .top-actions { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+      .profile { grid-row: 1; justify-self: start; }
+      .search-group { grid-row: 2; }
+      .search-group input, .manual-row input { font-size: 1rem; }
+      .btn-search { padding-inline: 0.8rem; }
+      .scan-panel, .result-card { padding: 1rem; }
+      .result-heading { flex-wrap: wrap; gap: 0.5rem; }
+      .result-heading .badge-ok { margin-bottom: 0; }
+      .scan-actions .btn { flex: 1 1 130px; min-height: 44px; }
+      .manual-row .btn { min-height: 44px; }
     }
 
     @media (max-width: 520px) {
@@ -358,7 +401,7 @@
           <form class="search-group" onsubmit="return false;">
             <div class="field">
               <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input type="search" placeholder="Search customer by name or ID..." />
+              <input type="search" placeholder="Search customer by name or ID..." aria-label="Search customer by name or ID" />
             </div>
             <button class="btn-search" type="submit">SEARCH</button>
           </form>
@@ -387,6 +430,7 @@
               <button type="button" class="btn btn-secondary" id="stopScanBtn" hidden>Stop Camera</button>
             </div>
             <div class="camera-reader" id="qrReader" hidden></div>
+            <p id="scanMessage" role="status" aria-live="polite"></p>
           </section>
 
           <section class="card result-card" id="resultCard" hidden>
@@ -417,8 +461,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js"></script>
-  <script src="maslog-db.js"></script>
+  <script src="supabase-config.js?v=3"></script>
+  <script src="maslog-db.js?v=3"></script>
   <script src="https://unpkg.com/html5-qrcode/html5-qrcode.min.js"></script>
   <script>
     const qrForm = document.getElementById("qrForm");
@@ -432,26 +476,45 @@
     const scanFrame = document.querySelector(".scan-frame");
     let scanner = null;
     let scanning = false;
+    let handlingScan = false;
+    let verificationVersion = 0;
 
     function normalizeCode(value) {
       return String(value || "").trim().replace(/^#/, "");
     }
 
-    function parseQrValue(value) {
+    function parseQrValue(value, depth = 0) {
+      if (depth > 5) throw new Error("Invalid booking QR format.");
       const raw = normalizeCode(value);
       if (!raw) throw new Error("Enter or scan an online booking QR code.");
-
+      let payload;
       try {
-        const parsed = JSON.parse(raw);
-        return { raw, payload: parsed, code: normalizeCode(parsed.receiptNo || parsed.bookingId || parsed.bookingCode || parsed.id) };
-      } catch (_) {
-        try {
-          const url = new URL(raw);
-          const data = url.searchParams.get("data") || url.searchParams.get("qr") || url.searchParams.get("code") || url.searchParams.get("trx");
-          if (data) return parseQrValue(data);
-        } catch (_) {}
+        payload = JSON.parse(raw);
+      } catch (_) {}
+      if (typeof payload === "string") return parseQrValue(payload, depth + 1);
+      if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+        const code = normalizeCode(payload.bookingCode || payload.booking_code || payload.code);
+        const id = normalizeCode(payload.bookingId || payload.booking_id || payload.id);
+        const receipt = normalizeCode(payload.receiptNo);
+        if (!code && !id && !receipt) throw new Error("This QR does not contain an online booking code or ID.");
+        return { raw, payload, code: code || id || receipt, bookingCode: code, bookingId: id };
       }
-
+      let url;
+      try { url = new URL(raw); } catch (_) {}
+      if (url) {
+        const params = url.searchParams;
+        // Client e-receipts links keep the booking code in #receipt=CODE.
+        const fragment = new URLSearchParams(url.hash.slice(1));
+        const receipt = fragment.get("receipt") || params.get("receipt");
+        if (receipt) return { raw, payload: null, code: normalizeCode(receipt), bookingCode: normalizeCode(receipt) };
+        const data = params.get("data") || params.get("qr");
+        if (data) return parseQrValue(data, depth + 1);
+        const bookingCode = params.get("bookingCode") || params.get("booking_code") || params.get("code");
+        const bookingId = params.get("bookingId") || params.get("booking_id") || params.get("id");
+        if (bookingCode || bookingId) return parseQrValue(JSON.stringify({ bookingCode, bookingId }), depth + 1);
+        if (params.get("trx")) return parseQrValue(params.get("trx"), depth + 1);
+        throw new Error("This QR link does not contain an online booking code or ID.");
+      }
       return { raw, payload: null, code: raw };
     }
 
@@ -489,13 +552,22 @@
           checkInMessage.textContent = "This booking has already checked in.";
         } else {
           await MaslogDB.recordQrVerification({ bookingId: booking.id, result: "valid", notes: `Staff confirmed check-in (${booking.code})` });
-          checkInMessage.textContent = "Checked in successfully. The booking amount is now included in dashboard revenue.";
+          await MaslogDB.completeBookingCheckIn(booking.id, booking.total);
+          checkInMessage.textContent = "Checked in successfully. The booking is now completed and included in dashboard revenue.";
           window.dispatchEvent(new Event("maslog:booking-status-changed"));
         }
         if (selectedCheckIn === booking) {
-          resultBadgeText.textContent = "Checked In";
+          document.getElementById("scanMessage").textContent = "Checked in successfully. Ready for the next client.";
+          qrInput.value = "";
+          resultCard.hidden = true;
+          resultBadgeText.textContent = "";
+          checkInMessage.textContent = "";
+          ["rId", "rGuest", "rWhen", "rGuests", "rCottage", "rPay"].forEach((id) => {
+            document.getElementById(id).textContent = "-";
+          });
           checkInBtn.hidden = true;
           selectedCheckIn = null;
+          qrInput.focus();
         }
       } catch (error) {
         checkInMessage.textContent = error.message || "Check-in failed. Please try again.";
@@ -505,9 +577,12 @@
     });
 
     async function verifyQr(value) {
+      const version = ++verificationVersion;
+      document.getElementById("scanMessage").textContent = "";
       selectedCheckIn = null;
       checkInBtn.hidden = true;
       checkInMessage.textContent = "";
+      resultCard.hidden = true;
       const parsed = parseQrValue(value);
       const code = parsed.code || normalizeCode(parsed.payload?.receiptNo);
 
@@ -520,21 +595,27 @@
       }
 
       const bookings = await MaslogDB.listAdminBookings();
-      const booking = bookings.find((b) => normalizeCode(b.code).toLowerCase() === normalizeCode(code).toLowerCase());
+      if (version !== verificationVersion) return;
+      const same = (a, b) => !!normalizeCode(a) && normalizeCode(a).toLowerCase() === normalizeCode(b).toLowerCase();
+      // Explicit booking codes take precedence over receipt numbers or database IDs.
+      const booking = bookings.find((b) => parsed.bookingCode
+        ? same(b.code, parsed.bookingCode)
+        : same(b.code, code) || (parsed.bookingId && same(b.id, parsed.bookingId)));
 
       if (booking) {
         const status = String(booking.status || "").toLowerCase();
-        const isValid = ["confirmed", "approved", "completed"].includes(status);
+        const isValid = ["confirmed", "approved", "completed"].includes(status) && booking.paymentStatus !== "refunded";
         const isPending = status === "pending";
         const alreadyUsed = isValid && await MaslogDB.hasValidQrVerification(booking.id);
+        if (version !== verificationVersion) return;
         setResult(
           alreadyUsed ? "warn" : isValid ? "ok" : isPending ? "warn" : "bad",
           alreadyUsed ? "Already Used" : isValid ? "Ready for Check-In" : isPending ? "Pending Booking" : "Invalid / Cancelled",
           {
             id: booking.code,
             guest: booking.customer,
-            when: `${booking.date || "-"} / ${parsed.payload?.time || "09:00 AM"}`,
-            guests: String(booking.guests || parsed.payload?.guestsOrItems || "-"),
+            when: booking.date || "-",
+            guests: String(booking.guests ?? "-"),
             service: booking.propertyName,
             payment: `${paymentLabel(booking.payment)} / ${MaslogDB.formatMoney ? MaslogDB.formatMoney(booking.total) : booking.total}`,
           }
@@ -569,6 +650,7 @@
     }
 
     async function startScanner() {
+      if (scanning) return;
       if (!window.Html5Qrcode) {
         alert("Camera scanner library did not load. You can still paste or type the receipt code.");
         return;
@@ -581,35 +663,55 @@
       scanning = true;
       await scanner.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 240, height: 240 } },
+        { fps: 10, qrbox: (width, height) => {
+          const size = Math.min(240, Math.floor(Math.min(width, height) * 0.8));
+          return { width: size, height: size };
+        } },
         async (decodedText) => {
+          if (handlingScan) return;
+          handlingScan = true;
           qrInput.value = decodedText;
-          await stopScanner();
-          await verifyQr(decodedText);
+          try {
+            await stopScanner();
+            await submitQr(decodedText);
+          } catch (err) {
+            showQrError(decodedText, err);
+          } finally {
+            handlingScan = false;
+          }
         }
       );
     }
 
+    function showQrError(value, err) {
+      selectedCheckIn = null;
+      checkInBtn.hidden = true;
+      checkInMessage.textContent = "";
+      setResult("bad", "Invalid QR", {
+        id: normalizeCode(value) || "-",
+        service: err.message || "Could not verify QR",
+      });
+    }
+
+    async function submitQr(value) {
+      const version = verificationVersion + 1;
+      try {
+        await verifyQr(value);
+      } catch (err) {
+        if (version === verificationVersion) showQrError(value, err);
+      }
+    }
+
     qrForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      try {
-        await verifyQr(qrInput.value);
-      } catch (err) {
-        setResult("bad", "Invalid QR", {
-          id: normalizeCode(qrInput.value) || "-",
-          guest: "-",
-          when: "-",
-          guests: "-",
-          service: err.message || "Could not verify QR",
-          payment: "-",
-        });
-      }
+      await submitQr(qrInput.value);
     });
 
     startScanBtn.addEventListener("click", async () => {
       try {
         await startScanner();
       } catch (err) {
+        scanning = false;
         alert(err.message || "Could not open camera.");
         qrReader.hidden = true;
         stopScanBtn.hidden = true;

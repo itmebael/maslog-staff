@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="staff.css?v=7" />
   <link rel="stylesheet" href="staff-extra.css?v=5" />
   <script>localStorage.setItem("portal", "staff");</script>
-  <script src="portal-nav.js?v=2" defer></script>
+  <script src="portal-nav.js?v=3" defer></script>
   <script src="staff-logout.js" defer></script>
   <style>
     .fees-layout {
@@ -309,7 +309,6 @@
         <a href="online-booking.html"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>Online Booking</a>
         <a href="transaction-history.html"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Sales History</a>
         <a href="qr-verification.html"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3"/><path d="M14 17h7"/><path d="M17 14v7"/></svg>QR Verification</a>
-        <a class="active" href="staff-fees.html"><svg viewBox="0 0 24 24"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Online Booking Setup</a>
         <a href="staff-dashboard.html"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           User Management
         </a>
@@ -321,13 +320,13 @@
       <header class="hero">
         <div class="page-title">
           <h2>Online Booking Setup</h2>
-          <p>Manage online booking properties, partnership fees, GCash QR, and availability.</p>
+          <p>Manage online booking properties, GCash QR, and availability.</p>
         </div>
         <div class="top-actions">
           <form class="search-group" onsubmit="return false;">
             <div class="field">
               <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input type="search" id="feeSearch" placeholder="Search property or partnership..." />
+              <input type="search" id="feeSearch" placeholder="Search properties..." />
             </div>
             <button class="btn-search" type="submit">SEARCH</button>
           </form>
@@ -342,7 +341,6 @@
         <section class="card">
           <div class="config-tabs" role="tablist">
             <button type="button" class="active" data-tab="properties" role="tab">Properties (Cottage / Chair / Tent)</button>
-            <button type="button" data-tab="partnership" role="tab">Partnership Fees</button>
             <button type="button" data-tab="gcash" role="tab">GCash QR</button>
             <button type="button" data-tab="booking" role="tab">Online Booking Settings</button>
           </div>
@@ -414,61 +412,6 @@
               </form>
             </section>
           </div>
-        </div>
-
-        <!-- Partnership -->
-        <div id="panel-partnership" class="config-panel">
-          <section class="card">
-            <div class="list-head">
-              <div>
-                <h3>Partnership Fees</h3>
-                <p style="font-size:0.82rem;color:var(--text-muted);margin-top:0.25rem;">Add hourly or daily partner rentals shown in Walk-in transactions.</p>
-              </div>
-              <div class="editor-actions">
-                <button type="button" class="btn btn-ghost" id="btnNewPartner">+ Add Partnership</button>
-                <button type="button" class="btn btn-primary" id="btnSavePartner">Save Partnership</button>
-              </div>
-            </div>
-            <form id="partnerForm" class="form-grid" style="max-width:720px;">
-              <input type="hidden" id="partnerId" />
-              <div class="form-field">
-                <label for="partnerName">Partnership Name</label>
-                <input id="partnerName" type="text" placeholder="e.g. Vendor Stall Partnership" />
-              </div>
-              <div class="form-field">
-                <label for="partnerHour">Fee per Hour (₱)</label>
-                <input id="partnerHour" type="number" min="0" step="1" placeholder="150" />
-              </div>
-              <div class="form-field">
-                <label for="partnerDay">Fee per Day (₱)</label>
-                <input id="partnerDay" type="number" min="0" step="1" placeholder="1,200" />
-              </div>
-              <div class="form-field span-2">
-                <label for="partnerDesc">Description</label>
-                <textarea id="partnerDesc" rows="4" placeholder="What’s included, rules, available hours..."></textarea>
-              </div>
-              <div class="form-field">
-                <label>Logo</label>
-                <div class="logo-upload" id="logoUpload">
-                  <img id="partnerLogoPreview" src="backg.png" alt="Partnership logo" />
-                  <p>Click to upload logo</p>
-                  <input type="file" id="partnerLogo" accept="image/*" />
-                </div>
-              </div>
-              <div class="form-field">
-                <label for="partnerAvailable">Partnership Availability</label>
-                <select id="partnerAvailable">
-                  <option value="true">Available</option>
-                  <option value="false">Not Available</option>
-                </select>
-              </div>
-              <div class="form-field span-2 editor-actions">
-                <button type="button" class="btn btn-ghost" id="btnDeletePartner">Delete Partnership</button>
-                <button type="button" class="btn btn-ghost" id="btnClearPartner">Clear</button>
-              </div>
-            </form>
-            <div id="partnerList" class="prop-list" style="margin-top:1rem;"></div>
-          </section>
         </div>
 
         <!-- GCash QR -->
@@ -566,8 +509,8 @@
   <div class="toast" id="toast" role="status">Saved</div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js"></script>
-  <script src="maslog-db.js"></script>
+  <script src="supabase-config.js?v=3"></script>
+  <script src="maslog-db.js?v=3"></script>
   <script>
     const STORAGE_KEY = "maslog_staff_fees_v1";
     const DEFAULT_IMG = "backg.png";
@@ -591,21 +534,11 @@
           pictures: [DEFAULT_IMG, "", "", "", ""],
         },
       ],
-      partnership: {
-        id: "",
-        name: "Vendor Stall Partnership",
-        perHour: 150,
-        perDay: 1200,
-        description: "Open stall space near the spring entrance. Includes 1 table and access to power outlet.",
-        logo: DEFAULT_IMG,
-        available: true,
-      },
     };
 
     let state = loadState();
     let filterType = "all";
     let selectedId = state.properties[0]?.id || null;
-    let selectedPartnerId = state.partnerships?.[0]?.id || state.partnership?.id || null;
     let draftPics = ["", "", "", "", ""];
 
     function loadState() {
@@ -615,8 +548,6 @@
         const parsed = JSON.parse(raw);
         return {
           properties: Array.isArray(parsed.properties) ? parsed.properties : structuredClone(defaults.properties),
-          partnerships: Array.isArray(parsed.partnerships) ? parsed.partnerships : [],
-          partnership: { ...defaults.partnership, ...(parsed.partnership || {}) },
         };
       } catch {
         return structuredClone(defaults);
@@ -633,11 +564,8 @@
       const fees = await MaslogDB.loadStaffFees();
       state = {
         properties: Array.isArray(fees.properties) ? fees.properties : [],
-        partnerships: Array.isArray(fees.partnerships) ? fees.partnerships : [],
-        partnership: { ...defaults.partnership, ...(fees.partnership || {}) },
       };
       selectedId = state.properties[0]?.id || null;
-      selectedPartnerId = state.partnerships[0]?.id || state.partnership.id || null;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       return true;
     }
@@ -765,57 +693,6 @@
       for (let i = 0; i < 5; i++) setPicSlot(i, "");
       document.getElementById("btnDeleteProp").style.display = isNew ? "none" : "";
       renderList();
-    }
-
-    function loadPartnership() {
-      const p = state.partnerships.find((x) => x.id === selectedPartnerId) || state.partnership;
-      selectedPartnerId = p.id || null;
-      document.getElementById("partnerId").value = p.id || "";
-      document.getElementById("partnerName").value = p.name || "";
-      document.getElementById("partnerHour").value = p.perHour ?? "";
-      document.getElementById("partnerDay").value = p.perDay ?? "";
-      document.getElementById("partnerDesc").value = p.description || "";
-      document.getElementById("partnerLogoPreview").src = p.logo || DEFAULT_IMG;
-      document.getElementById("partnerAvailable").value = p.available === false ? "false" : "true";
-      document.getElementById("btnDeletePartner").style.display = p.id ? "" : "none";
-      renderPartnerList();
-    }
-
-    function renderPartnerList() {
-      const list = document.getElementById("partnerList");
-      const items = state.partnerships || [];
-      if (!items.length) {
-        list.innerHTML = '<p class="empty-list">No partnerships found. Click Add Partnership.</p>';
-        return;
-      }
-      list.innerHTML = items
-        .map((p) => `
-          <button type="button" class="prop-item${p.id === selectedPartnerId ? " active" : ""}" data-id="${p.id}">
-            <img src="${p.logo || DEFAULT_IMG}" alt="" />
-            <div>
-              <span class="type-tag tent">partner</span>
-              <strong>${escapeHtml(p.name || "Unnamed partnership")}</strong>
-              <small>${escapeHtml(p.description || "No description")}${p.available === false ? " · Not available" : ""}</small>
-            </div>
-            <span class="price">${money(p.perHour)}/hr</span>
-          </button>`)
-        .join("");
-      list.querySelectorAll(".prop-item").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          selectedPartnerId = btn.dataset.id;
-          loadPartnership();
-        });
-      });
-    }
-
-    function resetPartnershipForm() {
-      selectedPartnerId = null;
-      document.getElementById("partnerForm").reset();
-      document.getElementById("partnerId").value = "";
-      document.getElementById("partnerLogoPreview").src = DEFAULT_IMG;
-      document.getElementById("partnerAvailable").value = "true";
-      document.getElementById("btnDeletePartner").style.display = "none";
-      renderPartnerList();
     }
 
     function switchConfigTab(tab) {
@@ -961,68 +838,6 @@
       }
     });
 
-    // Partnership
-    document.getElementById("partnerLogo").addEventListener("change", async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        const data = await readFileAsDataURL(file);
-        document.getElementById("partnerLogoPreview").src = data;
-        state.partnership.logo = data;
-      } catch { /* toast */ }
-      e.target.value = "";
-    });
-
-    document.getElementById("btnNewPartner").addEventListener("click", resetPartnershipForm);
-    document.getElementById("btnClearPartner").addEventListener("click", resetPartnershipForm);
-
-    document.getElementById("btnDeletePartner").addEventListener("click", async () => {
-      const id = document.getElementById("partnerId").value;
-      if (!id) return;
-      if (!confirm("Delete this partnership?")) return;
-      try {
-        if (window.MaslogDB?.deletePartnership) await MaslogDB.deletePartnership(id);
-        await loadStaffFeesFromDatabase();
-        if (state.partnerships[0]) {
-          selectedPartnerId = state.partnerships[0].id;
-          loadPartnership();
-        } else {
-          resetPartnershipForm();
-        }
-        showToast("Partnership deleted");
-      } catch (err) {
-        console.error(err);
-        showToast(err?.message || "Unable to delete partnership");
-      }
-    });
-
-    document.getElementById("btnSavePartner").addEventListener("click", async () => {
-      state.partnership = {
-        id: document.getElementById("partnerId").value,
-        name: document.getElementById("partnerName").value.trim(),
-        perHour: Number(document.getElementById("partnerHour").value) || 0,
-        perDay: Number(document.getElementById("partnerDay").value) || 0,
-        description: document.getElementById("partnerDesc").value.trim(),
-        logo: document.getElementById("partnerLogoPreview").src || DEFAULT_IMG,
-        available: document.getElementById("partnerAvailable").value !== "false",
-      };
-      if (!state.partnership.name) return showToast("Enter partnership name");
-      try {
-        if (window.MaslogDB?.savePartnership) {
-          const savedId = await MaslogDB.savePartnership(state.partnership);
-          await loadStaffFeesFromDatabase();
-          selectedPartnerId = String(savedId);
-          loadPartnership();
-          showToast("Partnership saved to database");
-        } else {
-          saveState();
-        }
-      } catch (err) {
-        console.error(err);
-        showToast(err?.message || "Unable to save partnership");
-      }
-    });
-
     document.getElementById("btnAddUnavailDate").addEventListener("click", () => {
       const d = document.getElementById("unavailDatePick").value;
       if (!d) return;
@@ -1086,7 +901,6 @@
         console.error(err);
         showToast("Using local property list");
       }
-      loadPartnership();
       await loadBookingSettings();
       if (selectedId) selectProperty(selectedId);
       else resetForm(true);

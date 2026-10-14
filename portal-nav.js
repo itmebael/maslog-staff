@@ -10,7 +10,6 @@
     "online-booking.html",
     "transaction-history.html",
     "qr-verification.html",
-    "staff-fees.html",
   ]);
   function getSavedSession() {
     try {
@@ -62,12 +61,6 @@
       match: ["qr-verification.html"],
       icon: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3"/><path d="M14 17h7"/><path d="M17 14v7"/></svg>',
     },
-    {
-      href: "staff-fees.html",
-      label: "Online Booking Setup",
-      match: ["staff-fees.html"],
-      icon: '<svg viewBox="0 0 24 24"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
-    },
   ];
 
   function applyStaffShell() {
@@ -110,6 +103,7 @@
       }
       applyStaffShell();
       refreshPendingBookingBadge();
+      startBookingNotifications();
       setupMobileMenu();
     } finally {
       if (!redirecting) document.documentElement.classList.add("portal-nav-ready");
@@ -147,7 +141,9 @@
     toggle.className = "mobile-menu-toggle";
     toggle.setAttribute("aria-label", "Open menu");
     toggle.setAttribute("aria-expanded", "false");
-    toggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+    const menuIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+    const closeIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+    toggle.innerHTML = menuIcon;
 
     const backdrop = document.createElement("div");
     backdrop.className = "mobile-menu-backdrop";
@@ -160,6 +156,7 @@
       document.body.classList.remove("menu-open");
       toggle.setAttribute("aria-expanded", "false");
       toggle.setAttribute("aria-label", "Open menu");
+      toggle.innerHTML = menuIcon;
     }
 
     function toggleMenu() {
@@ -169,6 +166,7 @@
       document.body.classList.toggle("menu-open", open);
       toggle.setAttribute("aria-expanded", String(open));
       toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+      toggle.innerHTML = open ? closeIcon : menuIcon;
     }
 
     toggle.addEventListener("click", toggleMenu);
@@ -177,6 +175,7 @@
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") closeMenu();
     });
+    window.matchMedia("(max-width: 900px)").addEventListener("change", closeMenu);
   }
 
   function findOnlineBookingLink() {
@@ -216,10 +215,81 @@
     }
   }
 
+  function startBookingNotifications() {
+    let seen = null;
+    let checking = false;
+    let popup;
+    let totalNew = 0;
+    const storageKey = `maslog_booking_alerts:${getSavedSession()?.userId || getSavedSession()?.id || "staff"}`;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) || "null");
+      if (Array.isArray(saved)) seen = new Set(saved);
+    } catch { /* Continue in memory if storage is unavailable. */ }
+
+    function showPopup(bookings) {
+      totalNew += bookings.length;
+      if (!popup) {
+        const style = document.createElement("style");
+        style.textContent = `
+          .new-booking-popup { position:fixed; right:20px; bottom:20px; z-index:10020; width:min(380px,calc(100vw - 40px)); box-sizing:border-box; padding:20px; border:1px solid #b6d8c3; border-left:5px solid #17834b; border-radius:16px; background:#fff; color:#183c2a; box-shadow:0 12px 40px #0003; font-family:inherit; }
+          .new-booking-popup h2 { margin:0 30px 8px 0; font-size:1.1rem; }
+          .new-booking-popup p { margin:0 0 14px; font-size:.9rem; overflow-wrap:anywhere; }
+          .new-booking-popup a { display:inline-block; margin:4px 4px 0 0; padding:9px 14px; border-radius:8px; background:#12643b; color:white; font-weight:600; text-decoration:none; }
+          .new-booking-popup a[hidden] { display:none; }
+          .new-booking-popup button { position:absolute; right:10px; top:8px; width:36px; height:36px; border:0; background:transparent; color:#183c2a; font-size:24px; cursor:pointer; }
+        `;
+        document.head.appendChild(style);
+        popup = document.createElement("aside");
+        popup.className = "new-booking-popup";
+        popup.setAttribute("aria-label", "New booking notification");
+        popup.innerHTML = '<div role="status" aria-live="polite" aria-atomic="true"><h2></h2><p></p></div><a href="online-booking.html">View bookings</a><button type="button" aria-label="Dismiss booking notification">&times;</button>';
+        popup.querySelector("button").addEventListener("click", () => {
+          popup.hidden = true;
+          totalNew = 0;
+        });
+        document.body.appendChild(popup);
+      }
+      popup.hidden = false;
+      popup.querySelector("h2").textContent = totalNew === 1 ? "New booking received" : `${totalNew} new bookings received`;
+      const latest = bookings[bookings.length - 1];
+      popup.querySelector("p").textContent = [latest.booking_code, latest.guest_name, latest.booking_date].filter(Boolean).join(" · ") || "A new booking is ready to review.";
+    }
+
+    async function check() {
+      if (checking || document.hidden || getSavedSession()?.role !== "staff") return;
+      checking = true;
+      try {
+        const db = await waitForMaslogDB();
+        if (!db?.listBookingNotifications) return;
+        const bookings = await db.listBookingNotifications();
+        if (getSavedSession()?.role !== "staff") return;
+        const incoming = seen === null ? [] : bookings.filter(booking => !seen.has(String(booking.id)));
+        if (seen === null) seen = new Set();
+        bookings.forEach(booking => seen.add(String(booking.id)));
+        try { sessionStorage.setItem(storageKey, JSON.stringify([...seen])); } catch { /* Keep in-memory deduplication. */ }
+        setPendingBookingBadge(bookings.filter(booking => booking.booking_status === "pending").length);
+        if (incoming.length) showPopup(incoming);
+      } catch (error) {
+        console.warn("Unable to check for new bookings; will retry.", error);
+      } finally {
+        checking = false;
+      }
+    }
+    check();
+    setInterval(check, 10000);
+    document.addEventListener("visibilitychange", check);
+  }
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", applyShell);
   } else {
     applyShell();
   }
   window.addEventListener("maslog:booking-status-changed", refreshPendingBookingBadge);
+  // Recheck cached pages whenever the browser restores a staff page. A saved
+  // localStorage session survives leaving the page and browser restarts; only
+  // an explicit logout should send staff back to the login page.
+  window.addEventListener("pageshow", () => {
+    if (getSavedSession()?.role !== "staff") location.replace("index.html");
+  });
 })();

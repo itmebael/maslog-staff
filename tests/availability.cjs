@@ -25,7 +25,10 @@ console.log('PASS: daily blocks, overlapping hours, adjacent slots, duration lim
   ];
   context.MaslogConfig = {
     getSession: () => ({ userId: 1 }),
-    getClient: () => ({ from: table => {
+    getClient: () => ({ rpc: async (name) => {
+      assert.equal(name, 'get_visitor_capacity');
+      return { data: [{ remaining: 100 }] };
+    }, from: table => {
       assert.equal(table, 'resource_reservations');
       return { select: () => ({ eq: async (column, date) => {
         assert.equal(column, 'service_date');
@@ -43,3 +46,12 @@ console.log('PASS: daily blocks, overlapping hours, adjacent slots, duration lim
   await assert.rejects(() => db.createBooking({ propertyId: 3, date: '2026-10-01' }), /already booked/);
   console.log('PASS: shared online/walk-in daily availability, other dates, and invalid property ID rejection');
 })().catch(error => { console.error(error); process.exitCode = 1; });
+
+const schedule = { openingHour: 2, closingHour: 11, available: true };
+assert.deepEqual(Array.from(db.availableStartHours([], 'partnership:3', 1, schedule)), [2,3,4,5,6,7,8,9,10]);
+assert.equal(db.isResourceFree([], 'partnership:3', 10, 2, schedule), false);
+assert.equal(db.isResourceFree([], 'partnership:3', 0, 24, schedule), true);
+assert.equal(db.isResourceFree([], 'partnership:3', 2, 1, {...schedule, available: false}), false);
+assert.equal(JSON.stringify(db.availableTimeRanges([{key:'partnership:3', start:5, end:7}], 'partnership:3', schedule)), JSON.stringify([{start:2,end:5},{start:7,end:11}]));
+assert.equal(db.isResourceFree([{key:'partnership:3',start:5,end:7}], 'partnership:3', 0, 24, schedule), false);
+console.log('PASS: configured operating hours, split availability, closing-time limits and whole-day conflicts');

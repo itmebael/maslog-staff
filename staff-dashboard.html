@@ -770,11 +770,11 @@
   <link rel="stylesheet" href="staff-extra.css?v=5" />
   <link rel="stylesheet" href="date-range.css?v=2" />
   <script>localStorage.setItem("portal", "staff");</script>
-  <script src="portal-nav.js?v=2" defer></script>
+  <script src="portal-nav.js?v=3" defer></script>
   <script src="staff-logout.js" defer></script>
   <script src="date-range.js?v=2" defer></script>
 </head>
-<body>
+<body class="responsive-header dashboard-page">
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
@@ -808,10 +808,6 @@
         <a href="qr-verification.html">
           <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3"/><path d="M14 17h7"/><path d="M17 14v7"/></svg>
           QR Verification
-        </a>
-        <a href="staff-fees.html">
-          <svg viewBox="0 0 24 24"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-          Online Booking Setup
         </a>
       </nav>
       <a class="btn-logout" href="index.html">
@@ -1013,8 +1009,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js"></script>
-  <script src="maslog-db.js"></script>
+  <script src="supabase-config.js?v=3"></script>
+  <script src="maslog-db.js?v=3"></script>
   <script>
     const weeklyLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     const weeklyRevenue = [0, 0, 0, 0, 0, 0, 0];
@@ -1287,9 +1283,13 @@
       txBody.innerHTML = list.map((t) => {
         const cls = tagClass(t.source, t.status);
         const date = dateKey(t.date);
+        const receiptId = String(t.code || "");
+        const shortReceiptId = receiptId.length > 16
+          ? `${receiptId.slice(0, 8)}…${receiptId.slice(-5)}`
+          : receiptId;
         return `
           <tr data-date="${date}">
-            <td class="id-cell">${t.code || ""}</td>
+            <td class="id-cell" title="${receiptId}">${shortReceiptId}</td>
             <td>
               <div class="customer">
                 <div class="av">${MaslogDB.initials ? MaslogDB.initials(t.customer) : "MC"}</div>

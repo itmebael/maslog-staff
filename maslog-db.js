@@ -878,34 +878,12 @@
     }
   };
 
-  // â€”â€”â€” Staff properties / partnership / gcash / booking settings â€”â€”â€”
+  // â€”â€”â€” Staff properties / gcash / booking settings â€”â€”â€”
   db.loadStaffFees = async function () {
-    const [{ data: props, error: e1 }, { data: partners, error: e2 }] = await Promise.all([
-      sb()
-        .from("staff_properties")
-        .select("id, name, price, description, is_available, property_types(code), staff_property_photos(photo_path, sort_order)")
-        .order("id"),
-      sb().from("partnership_fees").select("*").order("id"),
-    ]);
-    if (e1) throw e1;
-    if (e2) throw e2;
-    const partnershipRows = (partners || []).map((partner) => ({
-      id: String(partner.id),
-      name: partner.name,
-      perHour: Number(partner.fee_per_hour),
-      perDay: Number(partner.fee_per_day),
-      description: partner.description || "",
-      logo: resolveStoredAsset(partner.logo_path) || "logo.png",
-      available: partner.is_available !== false,
-    }));
-    const defaultPartnership = {
-      name: "Vendor Stall Partnership",
-      perHour: 0,
-      perDay: 0,
-      description: "",
-      logo: "logo.png",
-      available: true,
-    };
+    const { data: props, error } = await sb().from("staff_properties")
+      .select("id, name, price, description, is_available, property_types(code), staff_property_photos(photo_path, sort_order)")
+      .order("id");
+    if (error) throw error;
 
     return {
       properties: (props || []).map((p) => {
@@ -923,8 +901,6 @@
           pictures: photos.slice(0, 5),
         };
       }),
-      partnerships: partnershipRows,
-      partnership: partnershipRows[0] || defaultPartnership,
     };
   };
 
@@ -985,33 +961,6 @@
 
   db.deleteStaffProperty = async function (id) {
     const { error } = await sb().from("staff_properties").delete().eq("id", id);
-    if (error) throw error;
-  };
-
-  db.savePartnership = async function (p) {
-    const isExisting = p.id && !String(p.id).startsWith("new");
-    const row = {
-      name: p.name,
-      fee_per_hour: p.perHour,
-      fee_per_day: p.perDay,
-      description: p.description,
-      logo_path: saveLocalAsset("partnership_logo", p.id || "new", 1, p.logo),
-      is_available: p.available !== false,
-      updated_at: new Date().toISOString(),
-    };
-    if (isExisting) {
-      const { error } = await sb().from("partnership_fees").update(row).eq("id", p.id);
-      if (error) throw error;
-      return String(p.id);
-    } else {
-      const { data, error } = await sb().from("partnership_fees").insert(row).select("id").single();
-      if (error) throw error;
-      return String(data.id);
-    }
-  };
-
-  db.deletePartnership = async function (id) {
-    const { error } = await sb().from("partnership_fees").delete().eq("id", id);
     if (error) throw error;
   };
 
@@ -1127,11 +1076,23 @@
     if (result.error) throw result.error;
   };
 
-  db.isResourceFree = (rows, key, start = 0, duration = 24) =>
+  db.formatHour = (hour) => hour === 24 ? "12:00 AM (next day)" : `${hour % 12 || 12}:00 ${hour < 12 ? "AM" : "PM"}`;
+  db.isResourceFree = (rows, key, start = 0, duration = 24, schedule) =>
     Number.isInteger(start) && Number.isInteger(duration) && start >= 0 && duration > 0 && start + duration <= 24 &&
+    (!schedule || (schedule.available !== false && ((start === 0 && duration === 24) || (start >= (schedule.openingHour ?? 0) && start + duration <= (schedule.closingHour ?? 24))))) &&
     !rows.some((row) => row.key === key && start < row.end && start + duration > row.start);
-  db.availableStartHours = (rows, key, duration) => Array.from({ length: 24 }, (_, hour) => hour)
-    .filter((hour) => db.isResourceFree(rows, key, hour, duration));
+  db.availableStartHours = (rows, key, duration, schedule) => Array.from({ length: 24 }, (_, hour) => hour)
+    .filter((hour) => db.isResourceFree(rows, key, hour, duration, schedule));
+
+  db.availableTimeRanges = function (rows, key, schedule) {
+    const ranges = [];
+    for (const hour of db.availableStartHours(rows, key, 1, schedule)) {
+      const last = ranges[ranges.length - 1];
+      if (last && last.end === hour) last.end = hour + 1;
+      else ranges.push({ start: hour, end: hour + 1 });
+    }
+    return ranges;
+  };
   db.listBookedPropertyIds = async function (bookingDate) {
     return (await db.listResourceAvailability(bookingDate)).filter((row) => row.key.startsWith("property:")).map((row) => row.key.slice(9));
   };
@@ -1159,6 +1120,7 @@
   };
 
   db.createBooking = async function (b) {
+    if (b.partner) throw new Error("This add-on is no longer available. Reload and select entrance fees or a property rental.");
     await db.assertVisitorCapacity(b.date, Number(b.entrance?.adult ?? 1) + Number(b.entrance?.child || 0) + Number(b.entrance?.senior || 0));
     const session = MaslogConfig.getSession();
     let clientId = session?.userId;
@@ -1177,12 +1139,6 @@
       }
     }
 
-    if (b.partner) {
-      const rows = await db.listResourceAvailability(b.date);
-      if (!b.partnershipId || !db.isResourceFree(rows, "partnership:" + b.partnershipId, b.partnerRate === "day" ? 0 : Number(b.partnerStartHour), b.partnerRate === "day" ? 24 : Number(b.partnerHours))) {
-        throw new Error("This partnership time is no longer available. Choose another slot.");
-      }
-    }
     const bookingRates = (await db.getBookingSettings()).entranceFees;
     const code = "BK" + Date.now().toString(36).toUpperCase();
     // Persist the upload with the booking so staff can view it on another device.
@@ -1198,11 +1154,6 @@
         adults: b.entrance?.adult ?? 1,
         children: b.entrance?.child || 0,
         seniors: b.entrance?.senior || 0,
-        partnership_id: b.partner ? Number(b.partnershipId) : null,
-        partner_start_hour: b.partner && b.partnerRate === "hour" ? Number(b.partnerStartHour) : null,
-        include_partner: !!b.partner,
-        partner_rate_type: b.partner ? b.partnerRate : null,
-        partner_hours: b.partner && b.partnerRate === "hour" ? b.partnerHours : null,
         payment_method: b.payment || "cash",
         payment_status: "pending",
         receipt_path: receiptPath,
@@ -1215,9 +1166,10 @@
     if (error) throw error;
 
     const entranceAmount = Math.min(Number(b.total || 0), ["adult", "child", "senior"].reduce((sum, type) => sum + Number(b.entrance?.[type] ?? (type === "adult" ? 1 : 0)) * Number(bookingRates[type] || 0), 0));
+    const propertyAmount = Math.max(Number(b.total || 0) - entranceAmount, 0);
     const { error: lineError } = await sb().from("booking_line_items").insert([
       { booking_id: row.id, item_type: "entrance", description: "Entrance fees", qty: 1, unit_price: entranceAmount, line_total: entranceAmount },
-      { booking_id: row.id, item_type: "property", description: b.propertyName || "Property rentals", qty: 1, unit_price: Math.max(Number(b.total || 0) - entranceAmount, 0), line_total: Math.max(Number(b.total || 0) - entranceAmount, 0) },
+      { booking_id: row.id, item_type: "property", description: b.propertyName || "Property rentals", qty: 1, unit_price: propertyAmount, line_total: propertyAmount },
     ]);
     if (lineError) {
       await sb().from("bookings").delete().eq("id", row.id);
@@ -1235,9 +1187,7 @@
           guest_type: databaseType,
           guest_index: index,
           guest_name: guest.name || null,
-          discount_id_path: guest.idData
-            ? saveLocalDoc(code, `booking-${databaseType}-${index}`, guest.idData)
-            : null,
+          discount_id_path: guest.idData || null,
         });
       });
     });
@@ -1299,6 +1249,24 @@
     }));
   };
 
+  db.listBookingNotifications = async function () {
+    const rows = [];
+    const pageSize = 1000;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await sb().from("bookings")
+        .select("id, booking_code, booking_date, booking_status, client:users!bookings_client_user_id_fkey(full_name), booking_guest_details(guest_name, guest_index)")
+        .order("id", { ascending: true }).range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      rows.push(...(data || []).map((booking) => ({
+        ...booking,
+        guest_name: booking.client?.full_name || booking.booking_guest_details?.slice()
+          .sort((a, b) => Number(a.guest_index) - Number(b.guest_index))
+          .find((guest) => guest.guest_name)?.guest_name || null,
+      })));
+      if (!data || data.length < pageSize) return rows;
+    }
+  };
+
   db.listAdminBookings = async function () {
     const { data, error } = await sb()
       .from("bookings")
@@ -1321,6 +1289,13 @@
       const user = usersById[String(b.client_user_id)] || {};
       const checkIn = (b.qr_verifications || []).filter((q) => q.scan_result === "valid")
         .sort((a, b) => String(a.verified_at).localeCompare(String(b.verified_at)))[0];
+      const paymentStatus = b.payment_status || "pending";
+      const bookingStatus = b.booking_status || "pending";
+      const totalAmount = Number(b.total_amount || 0);
+      const savedAmountPaid = b.amount_paid == null ? null : Number(b.amount_paid);
+      const amountPaid = savedAmountPaid != null && savedAmountPaid > 0 ? savedAmountPaid
+        : paymentStatus === "paid" || bookingStatus === "completed" ? totalAmount
+        : ["unpaid", "pending"].includes(paymentStatus) ? 0 : null;
       return {
         checkedInAt: checkIn?.verified_at || null,
         checkedInBy: checkIn?.verified_by || null,
@@ -1332,14 +1307,16 @@
         contact: user.phone || user.email || "",
         date: b.booking_date,
         propertyName: b.property_name || "Entrance Fee Only",
+        // Completed bookings count as paid even if an older row still has amount_paid = 0.
+        amountPaid,
         adults: Number(b.adults || 0),
         children: Number(b.children || 0),
         seniors: Number(b.seniors || 0),
         guests: Number(b.adults || 0) + Number(b.children || 0) + Number(b.seniors || 0),
-        status: b.booking_status || "pending",
-        paymentStatus: b.payment_status || "pending",
+        status: bookingStatus,
+        paymentStatus,
         payment: b.payment_method || "cash",
-        total: Number(b.total_amount || 0),
+        total: totalAmount,
         reviewedBy: b.reviewed_by,
         reviewedAt: b.reviewed_at,
         approvedBy: usersById[String(b.reviewed_by)]?.full_name || "",
@@ -1351,11 +1328,15 @@
 
   db.getAdminBookingDetails = async function (bookingId) {
     const { data, error } = await sb().from("bookings")
-      .select("receipt_path, booking_guest_details(guest_type, guest_index, guest_name)")
+      .select("receipt_path, booking_guest_details(guest_type, guest_index, guest_name, discount_id_path)")
       .eq("id", bookingId).single();
     if (error) throw error;
     return {
-      visitors: data.booking_guest_details || [],
+      visitors: (data.booking_guest_details || []).map((guest) => ({
+        ...guest,
+        idImage: resolveLocalDoc(guest.discount_id_path),
+        hasId: !!guest.discount_id_path,
+      })),
       receipt: resolveLocalDoc(data.receipt_path),
       hasReceipt: !!data.receipt_path,
     };
@@ -1374,6 +1355,44 @@
     const session = MaslogConfig.getSession();
     const updates = {
       booking_status: status,
+      reviewed_at: new Date().toISOString(),
+    };
+    const reviewerId = Number(session?.userId);
+    if (Number.isFinite(reviewerId)) updates.reviewed_by = reviewerId;
+
+    const { error } = await sb().from("bookings").update(updates).eq("id", bookingId);
+    if (error) throw error;
+  };
+
+  db.confirmBookingAmount = async function (bookingId, amount) {
+    const paidAmount = Number(amount);
+    if (!bookingId || !Number.isFinite(paidAmount) || paidAmount < 0) {
+      throw new Error("Could not confirm the booking amount.");
+    }
+    const session = MaslogConfig.getSession();
+    const updates = {
+      booking_status: "confirmed",
+      payment_status: "paid",
+      amount_paid: paidAmount,
+      reviewed_at: new Date().toISOString(),
+    };
+    const reviewerId = Number(session?.userId);
+    if (Number.isFinite(reviewerId)) updates.reviewed_by = reviewerId;
+
+    const { error } = await sb().from("bookings").update(updates).eq("id", bookingId);
+    if (error) throw error;
+  };
+
+  db.completeBookingCheckIn = async function (bookingId, amount) {
+    const paidAmount = Number(amount);
+    if (!bookingId || !Number.isFinite(paidAmount) || paidAmount < 0) {
+      throw new Error("Could not complete the booking check-in.");
+    }
+    const session = MaslogConfig.getSession();
+    const updates = {
+      booking_status: "completed",
+      payment_status: "paid",
+      amount_paid: paidAmount,
       reviewed_at: new Date().toISOString(),
     };
     const reviewerId = Number(session?.userId);
@@ -1488,6 +1507,16 @@
     return (data || []).map(mapWalkIn);
   };
 
+  db.voidWalkInTransaction = async function (transactionId, reason) {
+    const { data, error } = await sb().rpc("void_walk_in_transaction", {
+      p_transaction_id: Number(transactionId),
+      p_reason: String(reason || "").trim(),
+      p_actor_user_id: Number(MaslogConfig.getSession()?.userId),
+    });
+    if (error) throw error;
+    return data;
+  };
+
   db.listStaffDailyWalkIns = async function () {
     const session = MaslogConfig.getSession();
     const cashierId = Number(session?.userId);
@@ -1548,14 +1577,14 @@
     if (!cashierId) throw new Error("Please sign in before saving a walk-in transaction.");
     for (const item of items || []) {
       if (["property", "cottage"].includes(item.type) && !item.propertyId) throw new Error("Reload the property catalog before booking.");
-      if (item.type === "partnership" && !item.partnershipId) throw new Error("Select a partnership and time slot.");
+      if (!["fee", "property", "cottage"].includes(item.type)) throw new Error("Select an entrance fee or property rental.");
     }
     const { data, error } = await sb().rpc("create_reserved_walk_in", { payload: {
       code, items, cashierId, guestName, paymentMethod: paymentMethod || "cash",
       subtotal: Number(subtotal || 0), tax: Number(tax || 0), discount: Number(discount || 0), total: Number(total || 0), qrPayload,
       serviceDate: serviceDate || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()),
     } });
-    if (error) throw new Error(error.code === "23P01" ? "A selected property or partnership time was just booked. Refresh availability and choose another slot." : error.message);
+    if (error) throw new Error(error.code === "23P01" ? "A selected property was just booked. Refresh availability and choose another property." : error.message);
     return data;
   };
 
@@ -1581,11 +1610,15 @@
           id: b.id,
           staffUserId: b.checkedInBy || b.reviewedBy,
           staffName: b.checkedInByName || b.approvedBy,
+          bookingDate: b.date,
+          bookedAt: b.createdAt,
           date: b.checkedInAt || b.reviewedAt || b.createdAt,
           type: b.propertyName,
           status: ["cancelled", "rejected", "no_show"].includes(b.status) ? b.status
             : b.paymentStatus === "refunded" ? "refunded"
             : b.checkedInAt && ["confirmed", "completed", "approved"].includes(b.status) ? "completed" : "awaiting_check_in",
+          paymentStatus: b.paymentStatus,
+          amountPaid: b.amountPaid,
           total,
           entranceTotal: Math.min(entranceTotal, total),
           propertyTotal: Math.max(total - entranceTotal, 0),
@@ -1609,7 +1642,20 @@
     ].sort((a, b) => new Date(b.date) - new Date(a.date));
   };
 
-  db.isRevenueTransaction = (row) => ["paid", "confirmed", "approved", "completed"].includes(String(row.status).toLowerCase());
+  db.revenueAmount = (row) => {
+    const source = String(row.source || "").toLowerCase();
+    const status = String(row.status || "").toLowerCase();
+    if (["cancelled", "rejected", "no_show", "refunded"].includes(status)) return 0;
+    if (source === "online booking") {
+      const paymentStatus = String(row.paymentStatus || "").toLowerCase();
+      if (status === "completed") return Number(row.amountPaid || row.total || 0);
+      if (paymentStatus === "paid") return Number(row.amountPaid ?? row.total ?? 0);
+      if (paymentStatus === "partial") return Number(row.amountPaid || 0);
+      return 0;
+    }
+    return status === "completed" ? Number(row.total || 0) : 0;
+  };
+  db.isRevenueTransaction = (row) => db.revenueAmount(row) > 0;
 
   db.listStaffTransactions = async function () {
     const userId = MaslogConfig.getSession()?.userId;

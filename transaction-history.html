@@ -10,11 +10,11 @@
   <link rel="stylesheet" href="staff.css?v=7" />
   <link rel="stylesheet" href="staff-extra.css?v=5" />
   <link rel="stylesheet" href="date-range.css?v=2" />
-  <script src="portal-nav.js?v=2" defer></script>
+  <script src="portal-nav.js?v=3" defer></script>
   <script src="staff-logout.js" defer></script>
   <script src="date-range.js?v=2" defer></script>
 </head>
-<body>
+<body class="responsive-header">
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
@@ -77,7 +77,7 @@
             <p class="value" id="statWalkInTx">0</p>
           </article>
           <article class="stat-card colored orange">
-            <p class="label">Total Amount</p>
+            <p class="label">Total Collected</p>
             <p class="value" id="statTotalTx">PHP 0</p>
           </article>
         </section>
@@ -87,8 +87,8 @@
             <label for="txQuery">Search</label>
             <input id="txQuery" type="search" placeholder="MS-2026-0001" />
           </div>
-          <div class="filter-field date-range-field" data-date-range data-default="week">
-            <label>Date Range</label>
+          <div class="filter-field date-range-field" data-date-range data-default="day">
+            <label>Booked On Date Range</label>
             <div class="date-range">
               <select data-preset-select aria-label="Date range">
                 <option value="day">Day</option>
@@ -124,7 +124,7 @@
 
         <section class="card">
           <div class="table-wrap">
-            <table>
+            <table class="tx-history-table">
               <thead>
                 <tr>
                   <th>Date &amp; Time</th>
@@ -133,10 +133,10 @@
                   <th>Source</th>
                   <th>Amount</th>
                   <th>Status</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody id="txHistoryBody"></tbody>
-              <tfoot><tr><th colspan="4">Total Earnings</th><th id="historyTotalEarnings">₱0</th><td></td></tr></tfoot>
             </table>
           </div>
           <div class="pagination">
@@ -169,11 +169,37 @@
     #closeExportPreview { border: 0; background: #eef5f0; border-radius: 50%; width: 36px; height: 36px; font-size: 1.5rem; cursor: pointer; flex-shrink: 0; }
     #exportPreview p { margin: 1rem 0; line-height: 1.5; }
     .export-preview-actions { display: flex; justify-content: flex-end; margin-top: 1rem; }
+    .tx-history-table { table-layout: fixed; min-width: 980px; }
+    .tx-history-table th:nth-child(1), .tx-history-table td:nth-child(1) { width: 22%; }
+    .tx-history-table th:nth-child(2), .tx-history-table td:nth-child(2) { width: 16%; }
+    .tx-history-table th:nth-child(3), .tx-history-table td:nth-child(3) { width: 15%; }
+    .tx-history-table th:nth-child(4), .tx-history-table td:nth-child(4) { width: 16%; }
+    .tx-history-table th:nth-child(5), .tx-history-table td:nth-child(5) { width: 11%; }
+    .tx-history-table th:nth-child(6), .tx-history-table td:nth-child(6) { width: 11%; }
+    .tx-history-table th:nth-child(7), .tx-history-table td:nth-child(7) { width: 9%; }
+    .tx-history-table th:nth-child(7),
+    .tx-history-table td:nth-child(7) { text-align: center; }
+    .tx-history-table th,
+    .tx-history-table td { vertical-align: middle; }
+    .tx-history-table .link-id,
+    .tx-history-table td { overflow-wrap: anywhere; }
+    .tx-action-cell { text-align: center; }
+    .tx-action-slot { display: inline-flex; align-items: center; justify-content: center; width: 76px; min-height: 34px; }
+    .tx-action-empty { color: #7b8780; font-weight: 600; }
+    .btn-void-transaction { display: inline-flex; align-items: center; justify-content: center; width: 76px; min-height: 34px; border: 1px solid #dc2626; border-radius: 6px; padding: .35rem .65rem; color: #b91c1c; background: #fff; font: inherit; font-weight: 600; line-height: 1; cursor: pointer; white-space: nowrap; }
+    .btn-void-transaction:hover { background: #fef2f2; }
+    .btn-void-transaction:disabled { opacity: .55; cursor: wait; }
     #exportPreview tfoot, .table-wrap tfoot { background: #e8f8ef; font-weight: 700; }
+    @media (max-width: 720px) {
+      .tx-history-table { min-width: 860px; }
+      .tx-action-slot,
+      .btn-void-transaction { width: 68px; min-height: 32px; }
+      .btn-void-transaction { padding-inline: .5rem; }
+    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js"></script>
-  <script src="maslog-db.js"></script>
+  <script src="supabase-config.js?v=3"></script>
+  <script src="maslog-db.js?v=3"></script>
   <script>
     const txBody = document.getElementById("txHistoryBody");
     const txQuery = document.getElementById("txQuery");
@@ -228,18 +254,28 @@
 
     function getActiveRange() {
       const root = document.querySelector("[data-date-range]");
-      const from = parseLocalDateKey(root?.dataset.from);
-      const to = parseLocalDateKey(root?.dataset.to);
+      let from = parseLocalDateKey(root?.dataset.from);
+      let to = parseLocalDateKey(root?.dataset.to);
+      if (!from || !to) {
+        const now = new Date();
+        from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        to = new Date(from);
+      }
       if (to) to.setHours(23, 59, 59, 999);
       return { from, to };
     }
 
+    function historyDate(tx) {
+      return tx.source === "Online Booking" ? tx.bookedAt : tx.date;
+    }
+
     function isInActiveRange(tx) {
       const reportDate = new URLSearchParams(location.search).get("date");
-      if (reportDate) return dateKey(tx.date) === reportDate;
+      const filterDate = historyDate(tx);
+      if (reportDate) return dateKey(filterDate) === reportDate;
       const { from, to } = getActiveRange();
       if (!from || !to) return true;
-      const d = parseLocalDateKey(dateKey(tx.date));
+      const d = parseLocalDateKey(dateKey(filterDate));
       return !!d && d >= from && d <= to;
     }
 
@@ -247,8 +283,7 @@
       document.getElementById("statAllTx").textContent = list.length;
       document.getElementById("statOnlineTx").textContent = list.filter((t) => t.source === "Online Booking").length;
       document.getElementById("statWalkInTx").textContent = list.filter((t) => t.source === "Walk-in").length;
-      document.getElementById("statTotalTx").textContent = money(list.filter(MaslogDB.isRevenueTransaction).reduce((sum, t) => sum + Number(t.total || 0), 0));
-      document.getElementById("historyTotalEarnings").textContent = money(totalEarnings(list));
+      document.getElementById("statTotalTx").textContent = money(list.reduce((sum, t) => sum + MaslogDB.revenueAmount(t), 0));
     }
 
     function getFilteredTransactions() {
@@ -268,21 +303,30 @@
       updateTxStats(filtered);
 
       if (!filtered.length) {
-        txBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#6b7280;padding:1.2rem;">No online or walk-in history found in the database</td></tr>';
+        txBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#6b7280;padding:1.2rem;">No online or walk-in history found in the database</td></tr>';
         document.querySelector(".pagination .info").textContent = "Showing 0 transactions";
         return;
       }
 
-      txBody.innerHTML = filtered.map((t) => `
-        <tr data-date="${dateKey(t.date)}">
-          <td>${dateTimeLabel(t.date)}</td>
-          <td><span class="link-id">${t.code || ""}</span></td>
+      txBody.innerHTML = filtered.map((t) => {
+        const receiptId = String(t.code || "");
+        const shortReceiptId = receiptId.length > 16
+          ? `${receiptId.slice(0, 8)}…${receiptId.slice(-5)}`
+          : receiptId;
+        return `
+        <tr data-date="${dateKey(historyDate(t))}">
+          <td>${dateTimeLabel(historyDate(t))}</td>
+          <td><span class="link-id" title="${receiptId}">${shortReceiptId}</span></td>
           <td>${t.customer || ""}</td>
           <td><span class="tag ${tagClass(t.source, t.status)}">${t.source}</span></td>
           <td>${money(t.total)}</td>
           <td><span class="tag ${tagClass(t.source, t.status)}">${t.status || ""}</span></td>
+          <td>${t.source === "Walk-in" && String(t.status).toLowerCase() === "completed" && (!isStaffSession || String(t.staffUserId) === String(session?.userId))
+            ? `<button type="button" class="btn-void-transaction" data-id="${Number(t.id)}" data-code="${String(t.code || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">Void</button>`
+            : "—"}</td>
         </tr>
-      `).join("");
+      `;
+      }).join("");
       document.querySelector(".pagination .info").textContent = `Showing ${filtered.length} transaction${filtered.length !== 1 ? "s" : ""}`;
     }
 
@@ -297,7 +341,7 @@
     const exportPreview = document.getElementById("exportPreview");
 
     function totalEarnings(rows) {
-      return rows.filter(MaslogDB.isRevenueTransaction).reduce((sum, t) => sum + Number(t.total || 0), 0);
+      return rows.reduce((sum, t) => sum + MaslogDB.revenueAmount(t), 0);
     }
 
     function showExportPreview() {
@@ -314,15 +358,15 @@
     function exportTable(rows, preview = false) {
       const tableRows = rows.map((t) => `
         <tr>
-          <td>${excelCell(dateTimeLabel(t.date))}</td>
+          <td>${excelCell(dateTimeLabel(historyDate(t)))}</td>
           <td>${excelCell(t.code)}</td>
           <td>${excelCell(t.customer)}</td>
           <td>${excelCell(t.source)}</td>
-          <td>${preview ? excelCell(money(t.total)) : Number(t.total || 0)}</td>
+          <td>${preview ? excelCell(money(MaslogDB.revenueAmount(t))) : MaslogDB.revenueAmount(t)}</td>
           <td>${excelCell(t.status)}</td>
         </tr>`).join("");
       const total = preview ? excelCell(money(totalEarnings(rows))) : totalEarnings(rows);
-      return `<table border="1"><thead><tr><th>Date & Time</th><th>Receipt ID</th><th>Customer</th><th>Source</th><th>Amount</th><th>Status</th></tr></thead><tbody>${tableRows}</tbody><tfoot><tr><th colspan="4">Total Earnings</th><th>${total}</th><td></td></tr></tfoot></table>`;
+      return `<table border="1"><thead><tr><th>Date & Time</th><th>Receipt ID</th><th>Customer</th><th>Source</th><th>Amount Collected</th><th>Status</th></tr></thead><tbody>${tableRows}</tbody><tfoot><tr><th colspan="4">Total Collected</th><th>${total}</th><td></td></tr></tfoot></table>`;
     }
 
     function exportVisibleTransactions() {
@@ -348,6 +392,25 @@
       renderTransactions();
     });
     txType.addEventListener("change", renderTransactions);
+    txBody.addEventListener("click", async (event) => {
+      const button = event.target.closest(".btn-void-transaction");
+      if (!button) return;
+      const reason = prompt(`Why are you voiding ${button.dataset.code}?`);
+      if (reason === null) return;
+      if (!reason.trim()) {
+        alert("Enter a reason before voiding this transaction.");
+        return;
+      }
+      if (!confirm(`Void ${button.dataset.code}? It will remain in history and stop counting toward collected revenue.`)) return;
+      button.disabled = true;
+      try {
+        await MaslogDB.voidWalkInTransaction(button.dataset.id, reason);
+        await initTransactionMonitor();
+      } catch (err) {
+        alert(err.message || "Could not void this transaction.");
+        button.disabled = false;
+      }
+    });
     document.querySelector("[data-date-range]")?.addEventListener("daterangechange", renderTransactions);
     document.getElementById("exportExcel").addEventListener("click", showExportPreview);
     document.getElementById("closeExportPreview").addEventListener("click", () => exportPreview.close());
@@ -355,13 +418,11 @@
 
     async function initTransactionMonitor() {
       try {
-        adminTransactions = isStaffSession && MaslogDB.listStaffTransactions
-          ? await MaslogDB.listStaffTransactions()
-          : await MaslogDB.listAdminTransactions();
+        adminTransactions = await MaslogDB.listAdminTransactions();
         updateTxStats(adminTransactions);
         renderTransactions();
       } catch (err) {
-        txBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#b42318;padding:1.2rem;">${err.message || "Failed to load transaction history"}</td></tr>`;
+        txBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#b42318;padding:1.2rem;">${err.message || "Failed to load transaction history"}</td></tr>`;
       }
     }
     initTransactionMonitor();

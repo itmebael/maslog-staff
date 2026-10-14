@@ -48,11 +48,12 @@
 
     .fee-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
       gap: 0.85rem;
     }
 
     .fee-card, .cottage-card {
+      min-width: 0;
       background: var(--white);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -96,7 +97,7 @@
       stroke-width: 1.8;
     }
 
-    .fee-card strong { display: block; font-size: 0.95rem; }
+    .fee-card strong { display: block; font-size: 0.95rem; line-height: 1.3; overflow-wrap: anywhere; }
     .fee-card .price {
       font-size: 1.2rem;
       font-weight: 700;
@@ -127,11 +128,18 @@
       color: var(--text);
     }
 
-    .qty span {
-      min-width: 1.5rem;
+    .qty input {
+      width: 3.5rem;
+      height: 30px;
+      border: 1px solid #dde3ea;
+      border-radius: 8px;
+      font: inherit;
       text-align: center;
       font-weight: 600;
+      appearance: textfield;
     }
+    .qty input::-webkit-inner-spin-button,
+    .qty input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
     .cottage-grid {
       display: grid;
@@ -191,11 +199,33 @@
 
     .cottage-card.is-busy { opacity: 0.72; }
 
-    .partnership-grid {
+    #cottageGrid .cottage-card {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.85rem;
+      grid-template-rows: auto auto auto auto minmax(0, 1fr) 44px 44px;
+      align-content: stretch;
     }
+
+    #cottageGrid .cottage-card > .status { grid-row: 1; }
+    #cottageGrid .cottage-card > strong { grid-row: 2; }
+    #cottageGrid .cottage-card > .meta { grid-row: 3; }
+    #cottageGrid .cottage-card > .price { grid-row: 4; }
+    #cottageGrid .cottage-card > .btn {
+      grid-row: 6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-width: 0;
+      height: 44px;
+      margin: 0;
+      padding: 0.5rem;
+      box-sizing: border-box;
+      font-size: 0.8rem;
+      line-height: 1.2;
+      text-align: center;
+    }
+    #cottageGrid .cottage-card > .release-rental { grid-row: 7; }
+
 
     .order-panel {
       background: var(--white);
@@ -543,10 +573,16 @@
 
     @media (max-width: 600px) {
       .fee-grid, .cottage-grid { grid-template-columns: 1fr; }
+      .fee-card, .cottage-card { padding: 0.85rem; }
     }
 
+    @page { size: auto; margin: 3mm; }
+
     @media print {
-      body { background: #fff; }
+      html, body { background: #fff; margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
+      .main > :not(.content),
+      .content > :not(.walk-layout),
+      .order-panel > :not(.side-receipt),
       .sidebar,
       .hero,
       .catalog,
@@ -573,21 +609,66 @@
         box-shadow: none !important;
       }
       .side-receipt {
-        position: static;
-        max-height: none;
-        overflow: visible;
-        padding: 0.9rem;
-        max-width: 420px;
-        margin: 0 auto;
-        box-shadow: none;
+        position: static !important;
+        width: 100% !important;
+        max-width: 72mm !important;
+        max-height: none !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 auto !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        font-family: Arial, sans-serif;
       }
+      .side-receipt * { color: #000 !important; background: transparent !important; border-color: #000 !important; letter-spacing: normal !important; }
+      .side-receipt-head { grid-template-columns: 1fr; gap: 1mm; padding-bottom: 2mm; }
+      .side-receipt-head img { width: 12mm; height: 12mm; margin: 0 auto; border: 0; }
+      .side-receipt-head small { font-size: 8pt; }
+      .side-receipt-head strong { font-size: 11pt; }
+      .side-receipt-title { display: block; text-align: center; margin: 2mm 0; padding: 2mm 0; border-width: 1px 0; }
+      .side-receipt-title h4 { font-size: 10pt; }
+      .side-receipt-title span { display: block; margin-top: 1mm; font-size: 8pt; }
+      .receipt-lines, .receipt-items { display: block; font-size: 9pt; }
+      .receipt-items { margin-top: 2mm; padding: 2mm 0 0; border-width: 1px 0 0; }
+      .receipt-line, .receipt-item-row, .receipt-total-row { gap: 2mm; margin-bottom: 1.5mm; font-size: 9pt; break-inside: avoid; }
+      .receipt-line span { flex: 0 0 38%; }
+      .receipt-line strong, .receipt-item-row span { min-width: 0; overflow-wrap: anywhere; }
+      .receipt-item-row strong, .receipt-total-row strong { flex-shrink: 0; }
+      .receipt-total-row.grand { font-size: 11pt; }
+      .side-receipt-head, .side-receipt-title { break-inside: avoid; }
       .side-receipt::backdrop { background: transparent; }
     }
+    .operating-hours { display: flex; flex-direction: column; gap: .3rem; padding: .8rem; margin: 0; background: #f4f7f5; border-radius: 10px; font-size: .8rem; }
+    .operating-hours > span { color: var(--text-muted); }
+    .availability-overview { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
+    .whole-day-status { padding: .3rem .5rem; border-radius: 6px; font-size: .7rem; background: #f6eee5; color: #794619; }
+    .whole-day-status.is-free { background: #e4f5e9; color: #21653a; }
+    .available-ranges { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .65rem; }
+    .available-range { color: #21653a; background: #eff8f1; border: 1px solid #cfe6d6; border-radius: 6px; padding: .4rem .6rem; }
+    .hourly-details { margin-top: .75rem; }
+    .hourly-details summary { cursor: pointer; color: #21653a; padding-block: .35rem; }
+    .time-slot-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: .4rem; max-height: 220px; overflow-y: auto; margin-top: .5rem; }
+    .time-slot { padding: .45rem; border: 1px solid #dfe8e2; border-radius: 6px; background: #fff; }
+    #reservedRentals > div { flex-wrap: wrap; }
+    #reservedRentals > div > span { flex: 1 1 180px; overflow-wrap: anywhere; font-size: .85rem; }
+    .catalog-panel[hidden] { display: none !important; }
+    .catalog-tabs { display: flex; gap: .35rem; padding: .4rem; background: #edf3ef; border: 1px solid #dce7df; border-radius: 12px; }
+    .catalog-tabs [role="tab"] { flex: 1; min-width: 0; border: 0; border-radius: 8px; padding: .8rem .5rem; background: transparent; color: #526459; font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; }
+    .catalog-tabs [role="tab"]:hover { background: #e0ece3; }
+    .catalog-tabs [aria-selected="true"] { background: #21653a; color: white; box-shadow: 0 2px 5px #1b433220; }
+    .catalog-tabs [role="tab"]:focus-visible, .catalog-panel:focus-visible { outline: 2px solid #229c61; outline-offset: 3px; }
+    .catalog-panel { min-width: 0; }
+    #panel-properties .add-cottage { background: #14532d; }
+    @media (max-width: 600px) {
+      .catalog-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .catalog-tabs [role="tab"] { padding: .75rem .4rem; }
+    }
   </style>
-  <script src="portal-nav.js?v=2" defer></script>
+  <script src="portal-nav.js?v=3" defer></script>
   <script src="staff-logout.js" defer></script>
 </head>
-<body>
+<body class="responsive-header">
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
@@ -647,27 +728,27 @@
               </div>
               <p id="availabilityMessage" role="status">Checking availability...</p>
             </section>
-            <details class="card reserved-rentals">
-              <summary>Reserved Rentals</summary>
-              <p>Release a rental when it is ready to be booked again. Sales and receipts are kept.</p>
-              <div id="reservedRentals"></div>
-            </details>
-            <section class="card">
+            <div class="catalog-tabs" role="tablist" aria-label="Walk-in categories">
+              <button type="button" id="tab-entrance" role="tab" aria-controls="panel-entrance" aria-selected="true" tabindex="0">Entrance Fees</button>
+              <button type="button" id="tab-properties" role="tab" aria-controls="panel-properties" aria-selected="false" tabindex="-1">Property Rentals</button>
+              <button type="button" id="tab-reserved" role="tab" aria-controls="panel-reserved" aria-selected="false" tabindex="-1">Reserved Rentals</button>
+            </div>
+            <section class="card catalog-panel" id="panel-entrance" role="tabpanel" aria-labelledby="tab-entrance" tabindex="0">
               <h3>Entrance Fees</h3>
               <p style="font-size:0.78rem;color:var(--text-muted);margin:-0.35rem 0 0.75rem;">Rates from Admin System Configuration</p>
               <div class="fee-grid" id="feeGrid"></div>
             </section>
 
-            <section class="card">
+            <section class="card catalog-panel" id="panel-properties" role="tabpanel" aria-labelledby="tab-properties" tabindex="0" hidden>
               <h3>Property Rentals</h3>
               <p style="font-size:0.78rem;color:var(--text-muted);margin:-0.35rem 0 0.75rem;">Rates from Admin System Configuration</p>
               <div class="cottage-grid" id="cottageGrid"></div>
             </section>
 
-            <section class="card">
-              <h3>Partnership</h3>
-              <p style="font-size:0.78rem;color:var(--text-muted);margin:-0.35rem 0 0.75rem;">Rates from Staff Online Booking Setup</p>
-              <div class="partnership-grid" id="partnershipGrid"></div>
+            <section class="card catalog-panel reserved-rentals" id="panel-reserved" role="tabpanel" aria-labelledby="tab-reserved" tabindex="0" hidden>
+              <h3>Reserved Rentals</h3>
+              <p>Release a rental when it is ready to be booked again. Sales and receipts are kept.</p>
+              <div id="reservedRentals"></div>
             </section>
           </div>
 
@@ -679,8 +760,6 @@
             <div class="cart-list" id="cartList"></div>
             <div class="totals">
               <div><span>Subtotal</span><span id="subtotal">₱0.00</span></div>
-              <div><span>Tax (12% VAT)</span><span id="tax">₱0.00</span></div>
-              <div><span>Discount</span><span id="discount">₱0.00</span></div>
               <div class="grand"><span>Total</span><span id="total">₱0.00</span></div>
             </div>
             <div class="pay-methods">
@@ -726,40 +805,50 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js"></script>
-  <script src="maslog-db.js"></script>
+  <script src="supabase-config.js?v=3"></script>
+  <script src="maslog-db.js?v=3"></script>
   <script>
-    const STAFF_FEES_KEY = "maslog_staff_fees_v1";
-    const defaultFees = {
-      entrance: null,
-      cottages: [],
-      partnership: {
-        name: "Vendor Stall Partnership",
-        perHour: 150,
-        perDay: 1200,
-        description: "Open stall space near the spring entrance. Includes 1 table and access to power outlet.",
-        available: true,
-      },
-    };
-
-    function loadLocalPartnership() {
-      try {
-        const raw = localStorage.getItem(STAFF_FEES_KEY);
-        if (!raw) return { ...defaultFees.partnership };
-        const parsed = JSON.parse(raw);
-        return { ...defaultFees.partnership, ...(parsed.partnership || {}) };
-      } catch {
-        return { ...defaultFees.partnership };
-      }
+    const catalogTabs = Array.from(document.querySelectorAll('.catalog-tabs [role="tab"]'));
+    function selectCatalogTab(tab, focus = false) {
+      catalogTabs.forEach((item) => {
+        const selected = item === tab;
+        item.setAttribute('aria-selected', String(selected));
+        item.tabIndex = selected ? 0 : -1;
+        document.getElementById(item.getAttribute('aria-controls')).hidden = !selected;
+      });
+      if (focus) tab.focus();
     }
+    catalogTabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => selectCatalogTab(tab));
+      tab.addEventListener('keydown', (event) => {
+        let next;
+        if (event.key === 'ArrowRight') next = (index + 1) % catalogTabs.length;
+        if (event.key === 'ArrowLeft') next = (index + catalogTabs.length - 1) % catalogTabs.length;
+        if (event.key === 'Home') next = 0;
+        if (event.key === 'End') next = catalogTabs.length - 1;
+        if (next !== undefined) {
+          event.preventDefault();
+          selectCatalogTab(catalogTabs[next], true);
+        }
+      });
+    });
 
     const adminFees = { entrance: null, cottages: [] };
     let propertyRentals = adminFees.cottages;
-    let partnership = loadLocalPartnership();
-    let partnerships = [partnership];
     let availability = [];
     let availabilityReady = false;
     const rentalDate = document.getElementById("rentalDate");
+    const clientNameInput = document.getElementById("clientName");
+    clientNameInput.addEventListener("input", () => {
+      const value = clientNameInput.value;
+      if (!value) return;
+      const capitalized = value[0].toLocaleUpperCase() + value.slice(1);
+      if (capitalized !== value) {
+        const cursor = clientNameInput.selectionStart;
+        clientNameInput.value = capitalized;
+        clientNameInput.setSelectionRange(cursor, cursor);
+      }
+    });
     rentalDate.value = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
     rentalDate.min = rentalDate.value;
     let availabilityRequest = 0;
@@ -812,7 +901,7 @@
       document.getElementById(containerId).querySelectorAll(".cottage-card").forEach((card) => {
         availability.filter((row) => row.key === type + ":" + card.dataset.id).forEach((reservation) => {
           const time = `${String(reservation.start).padStart(2, "0")}:00–${String(reservation.end).padStart(2, "0")}:00`;
-          card.append(createReleaseButton(reservation, type === "partnership" ? "Release " + time : "Release property"));
+          card.append(createReleaseButton(reservation, "Release property"));
         });
       });
     }
@@ -822,9 +911,9 @@
       container.replaceChildren();
       if (!availabilityReady) { container.textContent = "Availability unavailable. Please retry."; return; }
       if (!availability.length) { container.textContent = "No reserved rentals for this date."; return; }
-      availability.forEach((reservation) => {
+      availability.filter((reservation) => reservation.key.startsWith("property:")).forEach((reservation) => {
         const [type, id] = reservation.key.split(":");
-        const resource = (type === "property" ? propertyRentals : partnerships).find((row) => String(row.id) === id);
+        const resource = propertyRentals.find((row) => String(row.id) === id);
         const row = document.createElement("div");
         row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:.75rem";
         const label = document.createElement("span");
@@ -854,15 +943,15 @@
       ] : [];
       document.getElementById("feeGrid").innerHTML = feeItems
         .map(
-          (f) => `
-        <article class="fee-card" data-name="${f.name}" data-price="${f.price}">
+          (f, index) => `
+        <article class="fee-card" data-fee-key="${["adult", "child", "senior", "infant"][index]}" data-name="${f.name}" data-price="${f.price}">
           <div class="icon" style="${f.color}"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div>
           <strong>${f.name}</strong>
           <p class="price">${money(f.price)}</p>
           <p class="desc">${f.desc}</p>
           <div class="qty">
             <button type="button" class="minus" aria-label="Decrease">−</button>
-            <span>0</span>
+            <input type="number" min="0" step="1" inputmode="numeric" value="${cart.find((item) => item.type === "fee" && item.name === f.name)?.qty || 0}" aria-label="${f.name} quantity" />
             <button type="button" class="plus" aria-label="Increase">+</button>
           </div>
         </article>`
@@ -893,42 +982,8 @@
       }
 
       addCardReleaseButtons("cottageGrid", "property");
-      renderPartnership();
       bindCatalogEvents();
       applyCatalogSearch();
-    }
-
-    function renderPartnership() {
-      const occupied = availability.concat(cart.filter((item) => item.partnershipId).map((item) => ({ key: "partnership:" + item.partnershipId, start: item.startHour, end: item.startHour + item.durationHours })));
-      const rows = partnerships && partnerships.length ? partnerships : [partnership || defaultFees.partnership];
-      const items = rows
-        .flatMap((p) => {
-          const disabled = !availabilityReady || p.available === false;
-          return [
-            { id: p.id, rate: "hour", name: `${p.name} - Hourly`, price: p.perHour, desc: p.description || "Partnership hourly rate", disabled },
-            { id: p.id, rate: "day", name: `${p.name} - Daily`, price: p.perDay, desc: p.description || "Partnership daily rate", disabled },
-          ];
-        })
-        .filter((item) => Number(item.price) > 0)
-        .map((item) => ({ ...item, disabled: item.disabled || !MaslogDB.availableStartHours(occupied, "partnership:" + item.id, item.rate === "day" ? 24 : 1).length }));
-
-      document.getElementById("partnershipGrid").innerHTML = items.length
-        ? items.map((item) => `
-            <article class="cottage-card${item.disabled ? " is-busy" : ""}" data-id="${item.id}" data-rate="${item.rate}" data-name="${item.name}" data-price="${item.price}">
-              <span class="status ${item.disabled ? "occupied" : "available"}">${item.disabled ? "Unavailable" : "Available"}</span>
-              <strong>${item.name}</strong>
-              <p class="meta">${item.desc}</p>
-              <p class="price">${money(item.price)}</p>
-              ${item.rate === "hour" && !item.disabled ? `<label>Available start hour <select class="slot-start">${MaslogDB.availableStartHours(occupied, "partnership:" + item.id, 1).map((hour) => `<option value="${hour}">${String(hour).padStart(2,"0")}:00</option>`).join("")}</select></label><label>Hours <input class="slot-duration" type="number" min="1" max="24" value="1"></label><p>Only consecutive free hours can be reserved.</p>` : ""}
-              ${
-                item.disabled
-                  ? '<button type="button" class="btn btn-ghost" disabled>Unavailable</button>'
-                  : '<button type="button" class="btn btn-primary add-partnership">+ Add</button>'
-              }
-            </article>
-          `).join("")
-        : '<p style="font-size:0.85rem;color:var(--text-muted);padding:0.4rem 0;">No partnership rate configured.</p>';
-      addCardReleaseButtons("partnershipGrid", "partnership");
     }
 
     function applyCatalogSearch() {
@@ -958,39 +1013,33 @@
         : `<p style="font-size:0.85rem;color:var(--text-muted);text-align:center;padding:1rem 0;">No items yet</p>`;
 
       const sub = cart.reduce((s, i) => s + i.price * i.qty, 0);
-      const tax = sub * 0.12;
-      const total = sub + tax;
+      const total = sub;
       document.getElementById("subtotal").textContent = fmt(sub);
-      document.getElementById("tax").textContent = fmt(tax);
-      document.getElementById("discount").textContent = fmt(0);
       document.getElementById("total").textContent = fmt(total);
       updateSelectedCards();
     }
 
     function updateSelectedCards() {
       document.querySelectorAll(".cottage-card").forEach((card) => {
-        const selected = cart.some((item) => card.dataset.rate
-          ? String(item.partnershipId) === card.dataset.id
-          : String(item.propertyId) === card.dataset.id);
+        const selected = cart.some((item) => String(item.propertyId) === card.dataset.id);
         card.classList.toggle("is-selected", selected);
-        const btn = card.querySelector(".add-cottage, .add-partnership");
+        const btn = card.querySelector(".add-cottage");
         if (btn) {
-          let blocked = selected;
-          if (card.dataset.rate) {
-            const occupied = availability.concat(cart.filter((item) => item.partnershipId).map((item) => ({ key: "partnership:" + item.partnershipId, start: item.startHour, end: item.startHour + item.durationHours })));
-            const hours = MaslogDB.availableStartHours(occupied, "partnership:" + card.dataset.id, card.dataset.rate === "day" ? 24 : 1);
-            blocked = !hours.length;
-            const select = card.querySelector(".slot-start");
-            if (select && Array.from(select.options, (option) => Number(option.value)).join() !== hours.join()) {
-              const previous = Number(select.value);
-              select.replaceChildren(...hours.map((hour) => new Option(String(hour).padStart(2, "0") + ":00", String(hour))));
-              if (hours.includes(previous)) select.value = String(previous);
+          if (!card.dataset.rate) {
+            const property = propertyRentals.find((item) => String(item.id) === card.dataset.id);
+            const unavailable = !availabilityReady || !property || property.available === false || !MaslogDB.isResourceFree(availability, "property:" + card.dataset.id);
+            btn.disabled = !selected && unavailable;
+            btn.textContent = selected ? "Remove from order" : unavailable ? "Unavailable" : "+ Add";
+            btn.setAttribute("aria-pressed", String(selected));
+            const status = card.querySelector(".status");
+            if (status) {
+              status.textContent = selected ? "Selected in this order" : unavailable ? "Not available for this date" : "Available";
+              status.classList.toggle("available", !selected && !unavailable);
+              status.classList.toggle("reserved", selected);
+              status.classList.toggle("occupied", !selected && unavailable);
             }
+            return;
           }
-          btn.disabled = blocked;
-          btn.textContent = blocked ? "Not available" : "+ Add";
-          const status = card.querySelector(".status");
-          if (status) status.textContent = blocked ? "Not available — selected in this order" : "Available";
         }
       });
     }
@@ -1016,18 +1065,26 @@
 
     function bindCatalogEvents() {
       document.querySelectorAll(".fee-card").forEach((card) => {
-        const span = card.querySelector(".qty span");
+        const input = card.querySelector(".qty input");
         const name = card.dataset.name;
-        const price = +card.dataset.price;
+        const quantity = () => {
+          const value = Number(input.value);
+          return Number.isFinite(value) ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(value))) : 0;
+        };
+        const updateQuantity = (q) => {
+          input.value = q;
+          upsertFee(name, +card.dataset.price, q);
+        };
+        input.addEventListener("input", () => {
+          if (input.value === "") upsertFee(name, +card.dataset.price, 0);
+          else updateQuantity(quantity());
+        });
+        input.addEventListener("change", () => updateQuantity(quantity()));
         card.querySelector(".plus").addEventListener("click", () => {
-          const q = +span.textContent + 1;
-          span.textContent = q;
-          upsertFee(name, price, q);
+          updateQuantity(Math.min(Number.MAX_SAFE_INTEGER, quantity() + 1));
         });
         card.querySelector(".minus").addEventListener("click", () => {
-          const q = Math.max(0, +span.textContent - 1);
-          span.textContent = q;
-          upsertFee(name, price, q);
+          updateQuantity(Math.max(0, quantity() - 1));
         });
       });
 
@@ -1035,55 +1092,25 @@
         btn.addEventListener("click", () => {
           const card = btn.closest(".cottage-card");
           const name = card.dataset.name + " Rental";
-          if (cart.some((i) => i.name === name)) return;
+          const selectedIndex = cart.findIndex((item) => String(item.propertyId) === card.dataset.id);
+          if (selectedIndex !== -1) {
+            cart.splice(selectedIndex, 1);
+            renderCart();
+            return;
+          }
+          const property = propertyRentals.find((item) => String(item.id) === card.dataset.id);
+          if (!availabilityReady || !property || property.available === false || !MaslogDB.isResourceFree(availability, "property:" + card.dataset.id)) return;
           cart.push({ name, propertyId: Number(card.dataset.id), price: +card.dataset.price, qty: 1, type: "property" });
           card.classList.add("is-selected");
           renderCart();
         });
       });
 
-      document.querySelectorAll(".add-partnership").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const card = btn.closest(".cottage-card");
-          const name = card.dataset.name;
-          if (cart.some((i) => i.name === name)) return;
-          const startHour = card.dataset.rate === "day" ? 0 : Number(card.querySelector(".slot-start").value);
-          const durationHours = card.dataset.rate === "day" ? 24 : Number(card.querySelector(".slot-duration").value);
-          const key = "partnership:" + card.dataset.id;
-          const occupied = availability.concat(cart.filter((item) => item.partnershipId).map((item) => ({ key: "partnership:" + item.partnershipId, start: item.startHour, end: item.startHour + item.durationHours })));
-          if (!MaslogDB.isResourceFree(occupied, key, startHour, durationHours)) {
-            alert("Those hours overlap another reservation or cart item. Choose consecutive available hours.");
-            return;
-          }
-          cart.push({ name: name + ` (${String(startHour).padStart(2,"0")}:00 - ${String(startHour + durationHours).padStart(2,"0")}:00)`, partnershipId: Number(card.dataset.id), startHour, durationHours, price: +card.dataset.price, qty: card.dataset.rate === "day" ? 1 : durationHours, type: "partnership" });
-          card.classList.add("is-selected");
-          renderCart();
-        });
-      });
-    }
-
-    document.querySelectorAll(".pay-methods button").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".pay-methods button").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-      });
-    });
-
-    catalogSearch?.addEventListener("input", applyCatalogSearch);
-    document.querySelector(".top-actions .search-group")?.addEventListener("submit", applyCatalogSearch);
-
-    function receiptApprover() {
-      try {
-        const session = JSON.parse(localStorage.getItem("maslog_session_v2") || "null");
-        return session?.fullName || document.querySelector(".profile strong")?.textContent || "Staff";
-      } catch {
-        return document.querySelector(".profile strong")?.textContent || "Staff";
-      }
     }
 
     function currentTotals() {
       const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
-      const tax = subtotal * 0.12;
+      const tax = 0;
       const discount = 0;
       return { subtotal, tax, discount, total: subtotal + tax - discount };
     }
@@ -1137,7 +1164,13 @@
         paidOn: now.toLocaleString("en-PH", { month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }),
         method: payment === "gcash" ? "GCash" : "Cash",
         guests: String(guests || cart.length),
-        approvedBy: receiptApprover(),
+        approvedBy: (() => {
+          try {
+            return JSON.parse(localStorage.getItem("maslog_session_v2") || "null")?.fullName || "Staff";
+          } catch {
+            return "Staff";
+          }
+        })(),
         totals,
         items: cart.map((item) => ({ ...item })),
       };
@@ -1160,9 +1193,16 @@
           </div>
         `),
         `<div class="receipt-total-row"><span>Subtotal</span><strong>${fmt(data.totals.subtotal)}</strong></div>`,
-        `<div class="receipt-total-row"><span>Discount</span><strong>${fmt(data.totals.discount)}</strong></div>`,
         `<div class="receipt-total-row grand"><span>Total</span><strong>${fmt(data.totals.total)}</strong></div>`,
       ].join("");
+      document.getElementById("receiptCopyStatus").textContent = "Saving transaction...";
+      try {
+        const saved = await saveCurrentReceipt();
+        if (!saved) document.getElementById("receiptCopyStatus").textContent = "Preview · not saved";
+      } catch (err) {
+        document.getElementById("receiptCopyStatus").textContent = "Preview · not saved";
+        alert(err.message || "Could not save the walk-in transaction.");
+      }
       openReceiptPopup();
       receiptBtn.disabled = false;
       receiptBtn.lastChild.textContent = " Generate Supplementary Receipt";
@@ -1224,7 +1264,7 @@
     document.getElementById("srNewBtn").addEventListener("click", () => {
       document.getElementById("clientName").value = "";
       cart.splice(0, cart.length);
-      document.querySelectorAll(".fee-card .qty span").forEach((span) => (span.textContent = "0"));
+      document.querySelectorAll(".fee-card .qty input").forEach((input) => (input.value = "0"));
       document.getElementById("sideReceipt").close();
       document.getElementById("orderTrx").textContent = "No receipt generated";
       currentReceiptData = null;
@@ -1248,22 +1288,51 @@
             features: `${String(p.type || "property").toUpperCase()}${p.description ? " - " + p.description : ""}`,
             available: p.available !== false,
           }));
-        if (fees?.partnership) {
-          partnership = { ...partnership, ...fees.partnership };
-        }
-        partnerships = Array.isArray(fees?.partnerships) && fees.partnerships.length
-          ? fees.partnerships
-          : [partnership];
         await refreshAvailability();
       } catch (error) {
         document.getElementById("feeGrid").textContent = error.message || "Entrance fees could not be loaded. Please reload.";
-        renderPartnership();
       }
     })();
 
-    window.addEventListener("focus", refreshAvailability);
+    let entranceRefreshPending = false;
+    async function refreshEntranceFees() {
+      if (entranceRefreshPending || !adminFees.entrance || document.getElementById("sideReceipt").open) return;
+      entranceRefreshPending = true;
+      try {
+        const entrance = await MaslogDB.getAdminEntranceFees();
+        if (document.getElementById("sideReceipt").open) return;
+        if (["adult", "child", "senior", "infant"].every((key) => entrance[key] === adminFees.entrance[key])) return;
+        adminFees.entrance = entrance;
+        document.querySelectorAll(".fee-card").forEach((card) => {
+          const price = entrance[card.dataset.feeKey];
+          card.dataset.price = price;
+          card.querySelector(".price").textContent = money(price);
+          const item = cart.find((row) => row.type === "fee" && row.name === card.dataset.name);
+          if (item) item.price = price;
+        });
+        if (!currentReceiptSaved) {
+          currentReceiptData = null;
+          document.getElementById("orderTrx").textContent = "Rates updated. Generate a new receipt.";
+        }
+        renderCart();
+      } catch (error) {
+        document.getElementById("availabilityMessage").textContent = "Could not refresh entrance rates. " + error.message;
+      } finally {
+        entranceRefreshPending = false;
+      }
+    }
+    window.addEventListener("focus", () => {
+      refreshAvailability(true);
+      refreshEntranceFees();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshEntranceFees();
+    });
     setInterval(() => {
-      if (!document.hidden) refreshAvailability(true);
+      if (!document.hidden) {
+        refreshAvailability(true);
+        refreshEntranceFees();
+      }
     }, 10000);
     const stamp = document.getElementById("liveStamp");
     const tick = () => {
