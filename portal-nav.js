@@ -269,7 +269,11 @@
       .header-control { position:relative; flex-shrink:0; }
       .profile[role=button] { cursor:pointer; }
       .profile:focus-visible, .notification-bell:focus-visible { outline:3px solid #20ce68; outline-offset:3px; }
-      .header-dropdown { position:absolute; top:calc(100% + 10px); right:0; width:280px; max-width:calc(100vw - 32px); padding:12px; border:1px solid #dce8df; border-radius:14px; background:white; color:#203c2e; box-shadow:0 12px 35px #0003; z-index:1100; text-shadow:none; }
+      .header-dropdown { position:absolute; top:calc(100% + 10px); right:0; width:280px; max-width:calc(100vw - 32px); box-sizing:border-box; padding:12px; border:1px solid #dce8df; border-radius:14px; background:white; color:#203c2e; box-shadow:0 12px 35px #0003; z-index:1100; text-shadow:none; overflow-wrap:anywhere; }
+      @media (max-width:900px) {
+        .header-dropdown { position:fixed; left:16px; right:16px; width:auto; max-width:none; top:var(--dropdown-top, 80px); max-height:calc(100dvh - var(--dropdown-top, 80px) - 16px); overflow-y:auto; overscroll-behavior:contain; }
+        .notification-bell { min-width:48px; min-height:48px; touch-action:manipulation; }
+      }
       .header-dropdown[hidden] { display:none; }
       .header-dropdown h3 { margin:4px 8px 10px; font-size:1rem; }
       .header-dropdown button, .header-dropdown a { display:block; width:100%; box-sizing:border-box; padding:12px; border:0; border-radius:8px; background:transparent; color:inherit; text-align:left; text-decoration:none; font:inherit; cursor:pointer; }
@@ -304,7 +308,14 @@
       trigger.setAttribute("aria-expanded", "false");
       trigger.setAttribute("aria-controls", panel.id);
       function close() { panel.hidden = true; trigger.setAttribute("aria-expanded", "false"); }
-      trigger.addEventListener("click", () => { const open = panel.hidden; panel.hidden = !open; trigger.setAttribute("aria-expanded", String(open)); });
+      function positionPanel() {
+        if (panel.hidden || !window.matchMedia("(max-width:900px)").matches) return;
+        const top = Math.max(16, Math.min(trigger.getBoundingClientRect().bottom + 10, window.innerHeight - 180));
+        panel.style.setProperty("--dropdown-top", `${top}px`);
+      }
+      trigger.addEventListener("click", () => { const open = panel.hidden; panel.hidden = !open; trigger.setAttribute("aria-expanded", String(open)); positionPanel(); });
+      window.addEventListener("resize", positionPanel);
+      window.addEventListener("scroll", positionPanel, true);
       document.addEventListener("click", event => { if (!wrapper.contains(event.target)) close(); });
       document.addEventListener("keydown", event => { if (event.key === "Escape" && !panel.hidden) { close(); trigger.focus(); } });
       return close;

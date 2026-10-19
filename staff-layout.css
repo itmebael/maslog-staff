@@ -3,8 +3,8 @@
       height:auto;min-height:360px;padding-top:2rem;padding-bottom:7rem;z-index:auto;
     }
     .staff-layout .top-actions { position:relative;z-index:3; }
-    .staff-layout .top-actions .header-control:has(.notification-bell) { order:0; }
-    .staff-layout .top-actions .header-control:has(.profile) { order:1; }
+    .staff-layout .top-actions .header-control:has(.profile) { order:0; }
+    .staff-layout .top-actions .header-control:has(.notification-bell) { order:1; }
     .staff-layout .top-actions .search-group { order:2;margin-left:auto;max-width:390px; }
     .staff-layout .content { margin-top:-90px;padding-top:0;gap:1.5rem; }
     .staff-layout .filters { background:#fff;border-radius:20px;padding:24px;box-shadow:0 8px 24px #183c2a08;margin:0; }
