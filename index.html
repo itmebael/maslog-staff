@@ -959,8 +959,8 @@
       resetPassword.type = visible ? "text" : "password";
       toggleResetPassword.setAttribute("aria-pressed", String(visible));
       toggleResetPassword.setAttribute("aria-label", visible ? "Hide password" : "Show password");
-      toggleResetPassword.querySelector(".icon-eye").hidden = !visible;
-      toggleResetPassword.querySelector(".icon-eye-off").hidden = visible;
+      toggleResetPassword.querySelector(".icon-eye").toggleAttribute("hidden", !visible);
+      toggleResetPassword.querySelector(".icon-eye-off").toggleAttribute("hidden", visible);
     }
     toggleResetPassword.addEventListener("click", () => {
       setResetPasswordVisible(resetPassword.type === "password");
@@ -971,8 +971,8 @@
       passwordInput.type = showing ? "password" : "text";
       togglePassword.setAttribute("aria-pressed", showing ? "false" : "true");
       togglePassword.setAttribute("aria-label", showing ? "Show password" : "Hide password");
-      togglePassword.querySelector(".icon-eye").hidden = showing;
-      togglePassword.querySelector(".icon-eye-off").hidden = !showing;
+      togglePassword.querySelector(".icon-eye").toggleAttribute("hidden", showing);
+      togglePassword.querySelector(".icon-eye-off").toggleAttribute("hidden", !showing);
       passwordInput.focus();
     });
 
