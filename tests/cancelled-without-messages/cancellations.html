@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body><main><input id="cancellationSearch"><select id="cancellationStatus"><option value="all">All</option></select><p id="cancellationSummary"></p><p id="cancellationListError"></p><table><tbody id="cancellationRows"></tbody></table><div id="refundInbox"></div></main><pre id="result">RUNNING</pre><script>
+let fetched=0;
+window.MaslogDB={listAdminBookings:async()=>{fetched++;return [{id:42,code:'ONLINE-CANCELLED-42',customer:'Online customer',date:'2026-10-20',status:'cancelled',cancellationReason:'Customer cancelled'},{id:43,code:'ACTIVE-43',status:'confirmed'}]}};
+window.MaslogConfig={getSession:()=>({userId:2,role:'staff',email:'staff@example.test'}),getClient:()=>({auth:{getUser:async()=>({data:{user:null}})},from:()=>{throw Error('Message queries should not run without Auth')}})};
+window.setInterval=()=>0;Object.defineProperty(document,'hidden',{value:false});
+</script><script src="../../cancellations.js"></script><script src="../../refund-support.js"></script><script>
+setTimeout(()=>{try {
+ if(!fetched)throw Error('Online bookings were not fetched');
+ const rows=document.getElementById('cancellationRows');
+ if(!rows.textContent.includes('ONLINE-CANCELLED-42') || rows.textContent.includes('ACTIVE-43'))throw Error('Incorrect cancelled bookings');
+ if(!document.querySelector('.refund-support').hidden)throw Error('Redundant support panel displayed');
+ if(rows.rows.length!==1)throw Error('Incorrect row count');
+ document.getElementById('result').textContent='PASS: cancelled online bookings load without message Auth, active bookings excluded, redundant panel hidden';
+}catch(e){document.getElementById('result').textContent='FAIL: '+e.message}},300);
+</script></body></html>

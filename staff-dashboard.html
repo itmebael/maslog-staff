@@ -770,11 +770,12 @@
   <link rel="stylesheet" href="staff-extra.css?v=5" />
   <link rel="stylesheet" href="date-range.css?v=2" />
   <script>localStorage.setItem("portal", "staff");</script>
-  <script src="portal-nav.js?v=3" defer></script>
+  <script src="portal-nav.js?v=4" defer></script>
   <script src="staff-logout.js" defer></script>
   <script src="date-range.js?v=2" defer></script>
+  <link rel="stylesheet" href="staff-layout.css?v=1" />
 </head>
-<body class="responsive-header dashboard-page">
+<body class="responsive-header dashboard-page staff-layout">
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
@@ -841,7 +842,7 @@
       </header>
 
       <div class="content">
-        <section id="visitorCapacity" data-mode="staff" aria-label="Daily visitor capacity"></section>
+
         <div class="date-range-bar" data-date-range data-default="day" data-filter-table="#txBody">
           <div class="filter-field date-range-field" style="margin:0;">
             <label style="font-size:0.72rem;font-weight:600;color:#7f8c8d;text-transform:uppercase;letter-spacing:0.04em;display:block;margin-bottom:0.35rem;">Date Range</label>
@@ -913,6 +914,7 @@
             <p class="meta" id="statQrMeta">Selected range</p>
           </article>
         </section>
+        <section id="visitorCapacity" data-mode="staff" aria-label="Daily visitor capacity"></section>
 
         <section class="charts" aria-label="Analytics">
           <article class="card">
@@ -1009,8 +1011,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=3"></script>
-  <script src="maslog-db.js?v=3"></script>
+  <script src="supabase-config.js?v=10"></script>
+  <script src="maslog-db.js?v=11"></script>
   <script>
     const weeklyLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     const weeklyRevenue = [0, 0, 0, 0, 0, 0, 0];

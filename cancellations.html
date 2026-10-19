@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cancellations &amp; Refunds — Maslog Cold Spring</title>
+  <link rel="stylesheet" href="staff.css?v=7" />
+  <link rel="stylesheet" href="staff-extra.css?v=5" />
+  <script src="portal-nav.js?v=4" defer></script>
+  <script src="staff-logout.js" defer></script>
+  <script src="cancellations.js?v=6" defer></script>
+  <style>
+
+
+
+    .refund-support[hidden] { display:none; }
+    .cancellation-list { padding:20px;background:white;border-radius:14px;margin-bottom:20px; }
+    .cancellation-filters { display:flex;gap:16px;flex-wrap:wrap;margin:16px 0; }
+    .cancellation-filters label { display:grid;gap:6px;flex:1;min-width:180px; }
+    .cancellation-filters input,.cancellation-filters select { padding:10px;border:1px solid #cbded2;border-radius:8px; }
+    .cancellation-table { overflow-x:auto; }
+    .cancellation-table table { width:100%;border-collapse:collapse; }
+    .cancellation-table th,.cancellation-table td { padding:12px;text-align:left;border-bottom:1px solid #e6ede8;vertical-align:top; }
+    .cancellation-table td { overflow-wrap:anywhere;max-width:280px; }
+    .cancellation-table button { padding:8px 12px;border:0;border-radius:8px;background:#166534;color:white;cursor:pointer; }
+    #cancellationListError { color:#b91c1c; }
+    #refundInbox { scroll-margin-top:20px; }
+  </style>
+  <link rel="stylesheet" href="staff-layout.css?v=1" />
+</head>
+<body class="responsive-header staff-layout">
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-icon" aria-hidden="true">M</div><div><h1>Maslog Cold Spring</h1><p>Staff Portal</p></div></div>
+      <p class="menu-label">Main Menu</p>
+      <nav class="nav"><a href="staff-dashboard.html">Dashboard</a><a class="active" href="cancellations.html">Cancellations &amp; Refunds</a></nav>
+      <a class="btn-logout" href="index.html">Log-Out</a>
+    </aside>
+    <main class="main">
+      <header class="hero">
+        <div class="page-title"><h2>Cancellations &amp; Refunds</h2><p>Review cancellation requests, cancelled bookings, and refund messages.</p></div>
+        <div class="top-actions"><div class="profile"><div class="avatar-fallback">ST</div><div><strong>Staff</strong><span>Staff</span></div></div></div>
+      </header>
+      <div class="content">
+        <section class="cancellation-list" aria-labelledby="cancellationListTitle">
+          <h3 id="cancellationListTitle">All cancellations</h3>
+          <p id="cancellationSummary" role="status">Loading cancellation requests…</p>
+          <div class="cancellation-filters">
+            <label>Search cancellations<input id="cancellationSearch" type="search" placeholder="Booking ID, customer, or reason" /></label>
+            <label>Status<select id="cancellationStatus"><option value="all">All cancellations</option><option value="requested">Awaiting confirmation</option><option value="cancelled">Cancelled</option></select></label>
+          </div>
+          <div class="cancellation-table"><table><thead><tr><th>Booking</th><th>Customer</th><th>Visit date</th><th>Cancellation reason</th><th>Status</th><th>Action</th></tr></thead><tbody id="cancellationRows"></tbody></table></div>
+          <p id="cancellationListError" role="alert"></p>
+        </section>
+        <div id="refundInbox"></div>
+      </div>
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js?v=10"></script>
+  <script src="maslog-db.js?v=12"></script>
+</body>
+</html>

@@ -665,10 +665,11 @@
       .catalog-tabs [role="tab"] { padding: .75rem .4rem; }
     }
   </style>
-  <script src="portal-nav.js?v=3" defer></script>
+  <script src="portal-nav.js?v=4" defer></script>
   <script src="staff-logout.js" defer></script>
+  <link rel="stylesheet" href="staff-layout.css?v=1" />
 </head>
-<body class="responsive-header">
+<body class="responsive-header staff-layout">
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
@@ -805,8 +806,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=3"></script>
-  <script src="maslog-db.js?v=3"></script>
+  <script src="supabase-config.js?v=10"></script>
+  <script src="maslog-db.js?v=11"></script>
   <script>
     const catalogTabs = Array.from(document.querySelectorAll('.catalog-tabs [role="tab"]'));
     function selectCatalogTab(tab, focus = false) {

@@ -46,10 +46,10 @@
       e.stopPropagation();
       close();
     });
-    document.getElementById("logoutConfirm").addEventListener("click", (e) => {
+    document.getElementById("logoutConfirm").addEventListener("click", async (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (window.MaslogDB?.logout) MaslogDB.logout();
+      if (window.MaslogDB?.logout) await MaslogDB.logout();
       else localStorage.removeItem("maslog_session_v2");
       localStorage.removeItem("portal");
       window.location.href = "index.html";

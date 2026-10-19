@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="staff.css?v=7" />
   <link rel="stylesheet" href="staff-extra.css?v=5" />
   <script>localStorage.setItem("portal", "staff");</script>
-  <script src="portal-nav.js?v=3" defer></script>
+  <script src="portal-nav.js?v=4" defer></script>
   <script src="staff-logout.js" defer></script>
   <style>
     .brand p { color: #76c893; }
@@ -362,8 +362,9 @@
       .result-rows strong { max-width: 58%; }
     }
   </style>
+  <link rel="stylesheet" href="staff-layout.css?v=1" />
 </head>
-<body>
+<body class="responsive-header staff-layout">
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
@@ -461,8 +462,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=3"></script>
-  <script src="maslog-db.js?v=3"></script>
+  <script src="supabase-config.js?v=10"></script>
+  <script src="maslog-db.js?v=11"></script>
   <script src="https://unpkg.com/html5-qrcode/html5-qrcode.min.js"></script>
   <script>
     const qrForm = document.getElementById("qrForm");

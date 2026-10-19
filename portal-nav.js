@@ -36,6 +36,7 @@
     "staff-dashboard.html",
     "walk-in-transaction.html",
     "online-booking.html",
+    "cancellations.html",
     "transaction-history.html",
     "qr-verification.html",
   ]);
@@ -76,6 +77,12 @@
       label: "Online Booking",
       match: ["online-booking.html"],
       icon: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>',
+    },
+    {
+      href: "cancellations.html",
+      label: "Cancellations & Refunds",
+      match: ["cancellations.html"],
+      icon: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M9 14l6 5M15 14l-6 5"/></svg>',
     },
     {
       href: "transaction-history.html",
@@ -398,7 +405,7 @@
     });
     const notifications = document.createElement("div");
     notifications.className = "header-control";
-    notifications.innerHTML = '<button class="notification-bell" type="button" aria-label="Booking notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-count" hidden></span></button><div id="booking-notifications" class="header-dropdown" hidden><h3>Booking notifications</h3><p role="status">Loading bookings…</p><a href="online-booking.html?status=pending">Pending bookings <strong data-pending></strong></a><a href="online-booking.html?status=cancelled">Cancelled bookings <strong data-cancelled></strong></a></div>';
+    notifications.innerHTML = '<button class="notification-bell" type="button" aria-label="Booking notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-count" hidden></span></button><div id="booking-notifications" class="header-dropdown" hidden><h3>Booking notifications</h3><p role="status">Loading bookings…</p><a href="online-booking.html?status=pending">Pending bookings <strong data-pending></strong></a><a href="cancellations.html">Cancelled bookings <strong data-cancelled></strong></a></div>';
     wrapper.before(notifications);
     const bell = notifications.querySelector("button");
     dropdown(bell, notifications.querySelector(".header-dropdown"), notifications);

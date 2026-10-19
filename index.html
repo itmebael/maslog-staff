@@ -750,8 +750,9 @@
     }
   </style>
   <link rel="stylesheet" href="login.css" />
+  <link rel="stylesheet" href="login-layout.css?v=1" />
 </head>
-<body>
+<body class="login-unified">
   <main class="page">
     <section class="brand" aria-label="Maslog Cold Spring branding">
       <div class="logo-mark" aria-hidden="true">
@@ -937,8 +938,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=3"></script>
-  <script src="maslog-db.js?v=3"></script>
+  <script src="supabase-config.js?v=10"></script>
+  <script src="maslog-db.js?v=11"></script>
   <script>
     function resumeSession() {
       const session = MaslogConfig.getSession();

@@ -1,0 +1,59 @@
+/* Shared sign-in geometry. Keep identical copies in the three standalone portals. */
+body.login-unified{margin:0;min-height:100svh;font-family:"Outfit",sans-serif;font-size:16px;color:#fff;background:linear-gradient(105deg,#04201cd1,#052a2e80),url("backg.png") center/cover no-repeat fixed}
+.login-unified .page{box-sizing:border-box;width:100%;max-width:1440px;min-height:100svh;margin:0 auto;padding:40px 56px;display:grid;grid-template-columns:minmax(0,1fr) 460px;align-items:center;gap:80px}
+.login-unified .brand{display:block;max-width:650px;padding:0;transform:none}
+.login-unified .brand>.logo-mark,.login-unified .brand>.divider{display:none}
+.login-unified .brand-title{margin:0;font-size:64px;line-height:1.08;font-weight:600;letter-spacing:-.03em}
+.login-unified .brand-title .name,.login-unified .brand-title .accent{display:block;font-size:inherit;line-height:inherit;font-weight:inherit;color:#fff}
+.login-unified .brand .portal-label{display:block;width:auto;margin:20px 0 0;padding:0;border:0;background:none;font-size:13px;line-height:20px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:#b5e6eb}
+.login-unified .brand-copy{max-width:560px;min-height:78px;margin:24px 0 0;font-size:17px;line-height:1.6;color:#e0eaed}
+.login-unified .features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:32px 0 0;padding:0;background:none;border:0;border-radius:0;backdrop-filter:none}
+.login-unified .feature{display:block;min-width:0;margin:0;padding:0}
+.login-unified .feature-head{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+.login-unified .feature-head svg{box-sizing:border-box;width:44px;height:44px;flex-shrink:0;padding:12px;border-radius:50%;background:#269eaf;fill:none;stroke:white;stroke-width:1.8}
+.login-unified .feature h3{margin:0;font-size:14px;font-weight:600;line-height:1.5}
+.login-unified .feature p{margin:8px 0 0;color:#dce8ec;font-size:12px;line-height:1.6}
+.login-unified .login-wrap{display:block;width:460px;min-width:0;margin:0;padding:0;flex:none}
+.login-unified .login-card{box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;width:100%;min-height:860px;margin:0;padding:32px;border:1px solid #e5ebef;border-radius:24px;background:#fff;color:#263540;box-shadow:0 20px 60px #001e2926;gap:0}
+.login-unified .login-seal,.login-unified .card-logo{box-sizing:border-box;display:block;width:96px;height:112px;flex:none;object-fit:contain;margin:0 auto 16px}
+.login-unified .login-card h1{margin:0;text-align:center;font-size:30px;font-weight:600;line-height:38px;letter-spacing:-.025em}
+.login-unified .login-card>.subtitle{box-sizing:border-box;min-height:42px;margin:8px 0 0;text-align:center;color:#748294;font-size:14px;line-height:21px}
+.login-unified #loginForm{display:flex;flex-direction:column;width:100%;gap:16px;margin:24px 0 0;padding:0}
+.login-unified #loginForm .input-group{margin:0;padding:0}
+.login-unified #loginForm .input-group>label{display:none}
+.login-unified #loginForm .field{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:12px;width:100%;height:64px;min-height:64px;margin:0;padding:10px 14px;background:#f3f6f8;border:1px solid #e1e8ed;border-radius:10px;box-shadow:none}
+.login-unified #loginForm .field>svg{width:20px;height:20px;flex:none;fill:none;stroke:#8799a8;stroke-width:1.7}
+.login-unified #loginForm .field-body{min-width:0;flex:1}
+.login-unified #loginForm .field-body label{position:static;display:block;margin:0 0 3px;padding:0;transform:none;color:#657787;font-size:11px;font-weight:500;line-height:15px;background:none}
+.login-unified #loginForm .field input{box-sizing:border-box;display:block;width:100%;height:22px;min-height:0;margin:0;padding:0;border:0;outline:0;background:transparent;color:#263540;font-family:inherit;font-size:15px;line-height:22px;box-shadow:none}
+.login-unified #loginForm .toggle-password{display:grid;place-items:center;width:32px;height:32px;margin:0;padding:5px;position:static;transform:none;border:0;background:transparent;color:#73899e;flex:none}
+.login-unified #loginForm .toggle-password svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8}
+.login-unified #loginForm .options{box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:24px;margin:0;color:#728291;font-size:11px;line-height:16px}
+.login-unified #loginForm .options .remember{display:block;margin:0;padding:0;font:inherit}
+.login-unified #loginForm .forgot{font-size:11px;color:#147f92;text-decoration:none;white-space:nowrap}
+.login-unified #loginForm .btn-signin{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:50px;min-height:50px;margin:0;padding:12px;border:0;border-radius:10px;background:#258e9f;color:#fff;font-size:15px;font-weight:600;line-height:24px;cursor:pointer}
+.login-unified #loginForm .btn-signin svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+.login-unified .login-card>.or-row{display:flex;align-items:center;justify-content:center;gap:12px;margin:16px 0;font-size:11px;color:#8a98a3}
+.login-unified .login-card>.btn-google{box-sizing:border-box;width:100%;min-height:44px;margin:0;padding:10px 14px;border:1px solid #dfe7ed;border-radius:10px;background:white;color:#354657;font:inherit;font-size:13px}
+.login-unified .login-card>.signup-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:16px 0 0;font-size:12px}
+.login-unified .login-card>.signup-row p{margin:0;font-size:12px}
+.login-unified .btn-create{display:inline-flex;align-items:center;gap:6px;margin:0;padding:8px 10px;font-size:12px;min-height:36px}
+.login-unified .btn-create svg{width:17px;height:17px}
+.login-unified .privacy-note{display:flex;align-items:flex-start;gap:10px;margin:24px 0 0;padding:18px 0 0;border-top:1px solid #e5ebef;background:none;color:#728291;border-radius:0}
+.login-unified .privacy-note>svg{width:20px;height:20px;flex:none;fill:none;stroke:#258e9f;stroke-width:1.7}
+.login-unified .privacy-note h2,.login-unified .privacy-note strong{display:block;margin:0 0 4px;color:#465c6d;font-size:12px;line-height:18px;font-weight:600}
+.login-unified .privacy-note p{margin:0;font-size:11px;line-height:1.6}
+.login-unified .login-card>.card-footer{display:flex;align-items:center;justify-content:center;gap:8px;margin:auto 0 0;padding-top:24px;font-size:11px;line-height:18px;color:#8b99a2}
+.login-unified .card-footer svg{width:16px;height:16px;fill:currentColor}
+.login-unified #loginForm .field:focus-within{border-color:#258e9f;box-shadow:0 0 0 3px #258e9f18}
+@media(max-width:1100px){.login-unified .page{padding:32px;gap:40px;grid-template-columns:minmax(0,1fr) 420px}.login-unified .login-wrap{width:420px}.login-unified .brand-title{font-size:50px}.login-unified .features{gap:16px}}
+@media(max-width:850px){.login-unified .page{grid-template-columns:minmax(0,1fr);max-width:520px;padding:28px 20px;gap:24px;align-items:start}.login-unified .brand{text-align:center;max-width:none}.login-unified .brand-title{font-size:34px}.login-unified .brand-title .name,.login-unified .brand-title .accent{display:inline}.login-unified .brand-title .accent:before{content:' '}.login-unified .brand .portal-label{margin-top:10px;font-size:11px}.login-unified .brand-copy,.login-unified .features{display:none}.login-unified .login-wrap{width:100%}.login-unified .login-card{min-height:860px;padding:28px}}
+@media(max-width:380px){.login-unified .page{padding:20px 12px}.login-unified .login-card{padding:24px 20px}.login-unified #loginForm .options{font-size:10px}.login-unified #loginForm .forgot{font-size:10px}}
+html:has(body.login-unified){scrollbar-gutter:stable}
+body.login-unified{display:block;width:100%;max-width:none;padding:0}
+.login-unified .page,.login-unified .brand,.login-unified .login-wrap,.login-unified .login-card{animation:none;transform:none}
+
+.login-unified .login-wrap{max-width:none}
+.login-unified #loginForm .field-body{display:block;gap:0}
+.login-unified #loginForm .field-body label{letter-spacing:normal}
+.login-unified #loginForm .field input{font-weight:400}

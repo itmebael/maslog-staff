@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="staff.css?v=7" />
   <link rel="stylesheet" href="staff-extra.css?v=5" />
   <link rel="stylesheet" href="date-range.css?v=2" />
-  <script src="portal-nav.js?v=3" defer></script>
+  <script src="portal-nav.js?v=4" defer></script>
   <script src="staff-logout.js" defer></script>
   <script src="date-range.js?v=2" defer></script>
   <style>
@@ -127,8 +127,9 @@
       .booking-action-btn { width: 100%; }
     }
   </style>
+  <link rel="stylesheet" href="staff-layout.css?v=1" />
 </head>
-<body class="responsive-header">
+<body class="responsive-header online-booking-page staff-layout">
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
@@ -177,26 +178,6 @@
       </header>
 
       <div class="content">
-        <section id="visitorCapacity" data-mode="staff" aria-label="Daily visitor capacity"></section>
-        <section class="stats-row cols-4">
-          <article class="stat-card colored blue">
-            <p class="label">Total Booking</p>
-            <p class="value" id="statTotalBookings">0</p>
-          </article>
-          <article class="stat-card colored green">
-            <p class="label">Confirmed Bookings</p>
-            <p class="value" id="statConfirmedBookings">0</p>
-          </article>
-          <article class="stat-card colored teal">
-            <p class="label">Pending Bookings</p>
-            <p class="value" id="statPendingBookings">0</p>
-          </article>
-          <article class="stat-card colored orange">
-            <p class="label">Cancelled Bookings</p>
-            <p class="value" id="statCancelledBookings">0</p>
-          </article>
-        </section>
-
         <form class="filters" onsubmit="return false;">
           <div class="filter-field" style="flex:1;min-width:180px;">
             <label for="searchBooking">Search Booking</label>
@@ -230,6 +211,32 @@
           </div>
           <button type="submit" class="btn btn-primary">Filter</button>
         </form>
+        <section class="stats-row cols-4">
+          <article class="stat-card">
+            <div class="stat-icon blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 2v4M16 2v4M4 10h16"/></svg></div>
+            <p class="label">Total Booking</p>
+            <p class="value" id="statTotalBookings">0</p>
+          </article>
+          <article class="stat-card">
+            <div class="stat-icon green" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div>
+            <p class="label">Confirmed Bookings</p>
+            <p class="value" id="statConfirmedBookings">0</p>
+          </article>
+          <article class="stat-card">
+            <div class="stat-icon teal" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+            <p class="label">Pending Bookings</p>
+            <p class="value" id="statPendingBookings">0</p>
+          </article>
+          <article class="stat-card">
+            <div class="stat-icon orange" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m9 9 6 6m0-6-6 6"/></svg></div>
+            <p class="label"><a href="cancellations.html">Cancelled Bookings — View all</a></p>
+            <p class="value" id="statCancelledBookings">0</p>
+          </article>
+        </section>
+
+        <section id="visitorCapacity" data-mode="staff" aria-label="Daily visitor capacity"></section>
+
+
 
         <div class="monitor-only" style="display:flex;justify-content:flex-end;">
           <button type="button" class="btn btn-primary">
@@ -251,6 +258,7 @@
                   <th>Package / Service</th>
                   <th>Guests</th>
                   <th>Status</th>
+                  <th>Cancellation Reason</th>
                   <th>Amount Paid</th>
                 </tr>
               </thead>
@@ -279,8 +287,8 @@
     </article>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=3"></script>
-  <script src="maslog-db.js?v=3"></script>
+  <script src="supabase-config.js?v=10"></script>
+  <script src="maslog-db.js?v=11"></script>
   <script>
     const bookingBody = document.getElementById("bookingBody");
     const statusFilter = document.getElementById("bookStatus");
@@ -404,6 +412,7 @@
         ...(booking.propertyId ? [["Cottage", booking.propertyReleased ? "Released / Available" : "Reserved"]] : []),
         ["Guests", `${booking.guests || 0} (${guestBreakdown})`],
         ["Booking Status", booking.status || "pending"],
+        ...(["cancelled", "rejected"].includes(currentStatus) ? [["Cancellation Reason", booking.cancellationReason || "No reason recorded", "span-2"]] : []),
         ["Payment Status", booking.paymentStatus || "pending"],
         ["Payment Method", paymentLabel(booking.payment)],
         ["Booking Total", money(booking.total)],
@@ -551,14 +560,15 @@
       const rangeFiltered = adminBookings.filter(isInActiveRange);
       updateBookingStats(rangeFiltered);
       const filtered = rangeFiltered.filter((b) => {
-        const text = [b.code, b.customer, b.contact, b.propertyName].join(" ").toLowerCase();
+        const text = [b.code, b.customer, b.contact, b.propertyName, b.cancellationReason].join(" ").toLowerCase();
         const matchesText = !q || text.includes(q);
-        const matchesStatus = wantedStatus === "all status" || String(b.status).toLowerCase() === wantedStatus;
+        const bookingStatus = String(b.status).toLowerCase();
+        const matchesStatus = wantedStatus === "all status" || bookingStatus === wantedStatus || (wantedStatus === "cancelled" && bookingStatus === "rejected");
         return matchesText && matchesStatus;
       });
 
       if (!filtered.length) {
-        bookingBody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#6b7280;padding:1.2rem;">No online bookings found in the database</td></tr>';
+        bookingBody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#6b7280;padding:1.2rem;">No online bookings found in the database</td></tr>';
         return;
       }
 
@@ -572,6 +582,7 @@
           <td>${escapeHtml(b.propertyName || "")}</td>
           <td>${b.guests || 0}</td>
           <td><span class="tag ${statusClass(b.status)}">${escapeHtml(b.status || "pending")}</span></td>
+          <td style="min-width:180px;max-width:320px;white-space:pre-wrap;overflow-wrap:anywhere;">${["cancelled", "rejected"].includes(String(b.status).toLowerCase()) ? escapeHtml(b.cancellationReason || "No reason recorded") : "-"}</td>
           <td>${b.amountPaid == null ? "Not recorded" : money(b.amountPaid)}</td>
         </tr>
       `).join("");
@@ -597,6 +608,7 @@
     });
     statusFilter.addEventListener("change", renderBookings);
     const requestedStatus = new URLSearchParams(location.search).get("status");
+    if (requestedStatus === 'cancelled') location.replace('cancellations.html');
     if (["pending", "cancelled"].includes(requestedStatus)) {
       statusFilter.value = requestedStatus === "pending" ? "Pending" : "Cancelled";
     }
@@ -635,12 +647,19 @@
       if (e.key === "Escape") closeDetails();
     });
 
+    window.addEventListener("maslog:booking-status-changed", async () => {
+      try {
+        adminBookings = await MaslogDB.listAdminBookings();
+        renderBookings();
+      } catch (error) { console.warn("Booking list refresh failed; reload to retry."); }
+    });
+
     (async function initBookingMonitor() {
       try {
         adminBookings = await MaslogDB.listAdminBookings();
         renderBookings();
       } catch (err) {
-        bookingBody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#b42318;padding:1.2rem;">${escapeHtml(err.message || "Failed to load online bookings")}</td></tr>`;
+        bookingBody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:#b42318;padding:1.2rem;">${escapeHtml(err.message || "Failed to load online bookings")}</td></tr>`;
       }
     })();
   </script>

@@ -128,39 +128,20 @@
   }
 
   // â€”â€”â€” Auth â€”â€”â€”
+  // Password sessions are issued and verified in SQL; no Edge Function needed.
   db.login = async function (email, password) {
-    const loginEmail = email.trim().toLowerCase();
-    const hash = await MaslogConfig.sha256(password);
-
-    const { data: user, error } = await sb()
-      .from("users")
-      .select("id, email, password_hash, full_name, phone, status, role_id, roles(role_code, role_name)")
-      .eq("email", loginEmail)
-      .maybeSingle();
-
-    if (error) throw error;
-    if (!user) throw new Error("Invalid email or password");
-    const validPassword = user.password_hash === hash;
-    if (!validPassword) throw new Error("Invalid email or password");
-    if (user.status !== "active") throw new Error("Account is not active (" + user.status + ")");
-
-    const roleCode = user.roles?.role_code;
-    if (roleCode !== "staff") throw new Error("Only staff accounts can access this portal");
-
-    await sb().from("users").update({ last_login_at: new Date().toISOString() }).eq("id", user.id);
-
-    const session = {
-      userId: user.id,
-      email: user.email,
-      fullName: user.full_name,
-      phone: user.phone,
-      role: roleCode,
-      portal: "staff",
-    };
-    MaslogConfig.saveSession(session);
-    return session;
+    const { data, error } = await sb().rpc('portal_password_login', {
+      email_input: String(email || '').trim().toLowerCase(), password_input: password, role_input: 'staff',
+    });
+    if (error) {
+      if (error.code === 'PGRST202') throw new Error('Please apply the updated supabase-refund-support.sql in Supabase SQL Editor before signing in.');
+      throw error;
+    }
+    if (!data?.supportToken || data.role !== 'staff') throw new Error('Could not establish your portal session.');
+    await sb().auth.signOut({ scope: 'local' }).catch(() => {});
+    MaslogConfig.saveSession(data);
+    return data;
   };
-
   db.startGoogleClientLogin = async function () {
     const redirectTo = `${location.origin}${location.pathname}`;
     if (typeof fetch === "function") {
@@ -234,7 +215,6 @@
       portal: "client",
     };
     MaslogConfig.saveSession(session);
-    await sb().auth.signOut();
     return session;
   };
 
@@ -360,8 +340,10 @@
 
   db.requestPasswordReset = db.sendPasswordResetCode;
 
-  db.logout = function () {
+  db.logout = async function () {
+    if (MaslogConfig.getSession()?.supportToken) { try { await sb().rpc('portal_password_logout'); } catch (_) {} }
     MaslogConfig.clearSession();
+    await sb().auth.signOut({ scope: 'local' }).catch(() => {});
   };
 
   db.requireSession = function (allowedRoles) {
@@ -1348,6 +1330,10 @@
         .sort((a, b) => String(a.verified_at).localeCompare(String(b.verified_at)))[0];
       const paymentStatus = b.payment_status || "pending";
       const bookingStatus = b.booking_status || "pending";
+      const cancellationEntries = [...String(b.notes || "").matchAll(/\[(?:cancelled|rejected|no_show) by staff [^\]]+\]\s*/g)];
+      const lastCancellation = cancellationEntries[cancellationEntries.length - 1];
+      const cancellationReason = b.cancellation_reason || b.cancel_reason || b.reject_reason ||
+        (lastCancellation ? String(b.notes).slice(lastCancellation.index + lastCancellation[0].length).trim() : "");
       const totalAmount = Number(b.total_amount || 0);
       const savedAmountPaid = b.amount_paid == null ? null : Number(b.amount_paid);
       const amountPaid = savedAmountPaid != null && savedAmountPaid > 0 ? savedAmountPaid
@@ -1373,6 +1359,7 @@
         seniors: Number(b.seniors || 0),
         guests: Number(b.adults || 0) + Number(b.children || 0) + Number(b.seniors || 0),
         status: bookingStatus,
+        cancellationReason,
         paymentStatus,
         payment: b.payment_method || "cash",
         total: totalAmount,
@@ -1800,6 +1787,39 @@
     return (settings?.unavailablePropertyIds || []).includes(propId);
   };
 
+  db.notifyCancelledBookingClient = async function (bookingId) {
+    const session = MaslogConfig.getSession();
+    if (session?.role !== 'staff' || !session.userId) throw new Error('Please sign in to the staff portal.');
+    const { data: booking, error } = await sb().from('bookings')
+      .select('id,booking_code,client_user_id,booking_status').eq('id', bookingId).single();
+    if (error) throw error;
+    if (!booking || !['cancelled', 'rejected'].includes(booking.booking_status)) {
+      throw new Error('This booking must be cancelled before sending a cancellation notification.');
+    }
+    const title = `Cancellation confirmed: ${booking.booking_code}`;
+    const existing = await sb().from('notifications').select('id')
+      .eq('user_id', booking.client_user_id).eq('title', title).limit(1).maybeSingle();
+    if (existing.error) throw existing.error;
+    if (existing.data) return;
+    const sent = await sb().from('notifications').insert({
+      user_id: booking.client_user_id, notif_type: 'booking', title,
+      message: `Your cancellation for booking ${booking.booking_code} is confirmed. To request a refund, send your full name, necessary personal/contact information, a screenshot of your booking, and a valid ID to Customer Service. 10% of your payment is non-refundable; the eligible refund is 90%. Staff will review your documents.`,
+      href: 'customer-service.html', is_read: false,
+    });
+    if (sent.error) throw sent.error;
+  };
+
   global.MaslogDB = db;
   global.MaslogUser = db; // replace old localStorage helper
 })(typeof window !== "undefined" ? window : globalThis);
+
+// Shared cancellation inbox and unread support indicators.
+(function () {
+  function loadRefundSupport() {
+    const script = document.createElement('script');
+    script.src = 'refund-support.js?v=10';
+    document.body.append(script);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadRefundSupport);
+  else loadRefundSupport();
+})();
