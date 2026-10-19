@@ -24,6 +24,7 @@
     @media(max-width:900px) {
       .staff-layout .hero,.staff-layout .hero:has(.header-control) { padding-top:4.5rem;min-height:320px; }
       .staff-layout .top-actions { display:flex;flex-wrap:wrap;align-items:center;gap:12px; }
+      .staff-layout .top-actions .header-control:has(.profile) { margin-left:auto; }
       .staff-layout .top-actions .search-group { max-width:none;flex:1 1 250px; }
       .staff-layout .content { margin-top:-60px; }
     }

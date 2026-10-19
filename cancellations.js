@@ -2,6 +2,11 @@
   const body = document.getElementById('cancellationRows');
   if (!body) return;
   const search = document.getElementById('cancellationSearch');
+  const headerSearchForm = document.getElementById('cancellationHeaderSearch');
+  const headerSearch = headerSearchForm?.querySelector('input');
+  headerSearch?.addEventListener('input', () => { search.value = headerSearch.value; render(); });
+  headerSearchForm?.addEventListener('submit', event => { event.preventDefault(); search.value = headerSearch.value; render(); });
+  search.addEventListener('input', () => { if (headerSearch) headerSearch.value = search.value; });
   const filter = document.getElementById('cancellationStatus');
   let rows = [], generation = 0, requests = [], loading = false;
   const notified = new Set();
