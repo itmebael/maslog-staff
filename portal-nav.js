@@ -4,6 +4,34 @@
  */
 (function () {
   const page = (location.pathname.split("/").pop() || "").toLowerCase();
+  window.requestActionReason = function ({ title, description, confirmLabel }) {
+    return new Promise(resolve => {
+      const dialog = document.createElement("dialog");
+      dialog.className = "account-dialog action-reason-dialog";
+      dialog.setAttribute("aria-labelledby", "action-reason-title");
+      dialog.innerHTML = '<form><h2 id="action-reason-title"></h2><p class="account-subtitle"></p><label for="action-reason">Reason <span aria-hidden="true">*</span></label><textarea id="action-reason" name="reason" required maxlength="500" rows="4" placeholder="Enter the reason for this action" style="box-sizing:border-box;width:100%;padding:12px;border:1px solid #bdcec2;border-radius:8px;font:inherit;resize:vertical"></textarea><p role="alert"></p><div class="account-actions"><button type="submit"></button><button type="button" data-cancel>Go Back</button></div></form>';
+      dialog.querySelector("h2").textContent = title;
+      dialog.querySelector(".account-subtitle").textContent = description;
+      dialog.querySelector('[type="submit"]').textContent = confirmLabel;
+      let result = null;
+      dialog.querySelector("form").addEventListener("submit", event => {
+        event.preventDefault();
+        const reason = dialog.querySelector("textarea").value.trim();
+        if (!reason) {
+          dialog.querySelector('[role="alert"]').textContent = "Please enter a reason before continuing.";
+          dialog.querySelector("textarea").focus();
+          return;
+        }
+        result = reason;
+        dialog.close();
+      });
+      dialog.querySelector("[data-cancel]").addEventListener("click", () => dialog.close());
+      dialog.addEventListener("close", () => { dialog.remove(); resolve(result); }, { once: true });
+      document.body.appendChild(dialog);
+      dialog.showModal();
+      dialog.querySelector("textarea").focus();
+    });
+  };
   const staffPages = new Set([
     "staff-dashboard.html",
     "walk-in-transaction.html",
@@ -102,6 +130,7 @@
         return;
       }
       applyStaffShell();
+      setupHeaderControls();
       refreshPendingBookingBadge();
       startBookingNotifications();
       setupMobileMenu();
@@ -215,6 +244,177 @@
     }
   }
 
+  function setupHeaderControls() {
+    const profile = document.querySelector(".profile");
+    if (!profile) return;
+    const style = document.createElement("style");
+    style.textContent = `
+      .hero:has(.header-control) { z-index:3; }
+      @media (min-width:901px) {
+        .hero:has(.header-control) { display:flex; flex-wrap:nowrap; align-items:flex-start; }
+        .hero:has(.header-control) .page-title { flex:0 1 auto; min-width:0; }
+        .hero:has(.header-control) .top-actions { display:flex; flex:1 1 0; width:auto; min-width:0; flex-wrap:nowrap; align-items:center; }
+        .hero:has(.header-control) .search-group { flex:1 1 0; width:auto; min-width:0; max-width:540px; }
+        .hero:has(.header-control) .search-group .field { flex:1 1 0; min-width:0; }
+        .hero:has(.header-control) .search-group input { width:100%; min-width:0; }
+        .hero:has(.header-control) .profile { white-space:nowrap; }
+      }
+      .header-control { position:relative; flex-shrink:0; }
+      .profile[role=button] { cursor:pointer; }
+      .profile:focus-visible, .notification-bell:focus-visible { outline:3px solid #20ce68; outline-offset:3px; }
+      .header-dropdown { position:absolute; top:calc(100% + 10px); right:0; width:280px; max-width:calc(100vw - 32px); padding:12px; border:1px solid #dce8df; border-radius:14px; background:white; color:#203c2e; box-shadow:0 12px 35px #0003; z-index:1100; text-shadow:none; }
+      .header-dropdown[hidden] { display:none; }
+      .header-dropdown h3 { margin:4px 8px 10px; font-size:1rem; }
+      .header-dropdown button, .header-dropdown a { display:block; width:100%; box-sizing:border-box; padding:12px; border:0; border-radius:8px; background:transparent; color:inherit; text-align:left; text-decoration:none; font:inherit; cursor:pointer; }
+      .header-dropdown button:hover, .header-dropdown a:hover { background:#eef8f1; }
+      .notification-bell { position:relative; display:grid; place-items:center; width:50px; height:54px; border:0; border-radius:14px; background:#fff; color:#17643b; cursor:pointer; }
+      .notification-bell svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; }
+      .notification-count { position:absolute; top:-5px; right:-5px; border-radius:20px; padding:3px 6px; background:#dd493f; color:white; font-size:11px; }
+      .account-dialog { width:min(400px,calc(100vw - 48px)); border:0; border-radius:16px; padding:24px; color:#203c2e; }
+      .account-dialog::backdrop { background:#0007; }
+      .account-dialog label { display:block; margin:16px 0; }
+      .account-dialog input:not([type=checkbox]) { display:block; box-sizing:border-box; width:100%; padding:10px; margin-top:6px; border:1px solid #bdcec2; border-radius:8px; }
+      .account-dialog button { padding:10px 16px; border:0; border-radius:8px; margin-right:8px; cursor:pointer; }
+      .account-dialog button[type=submit] { background:#12643b; color:white; }
+      .account-dialog { margin:auto; width:min(560px,calc(100vw - 40px)); box-sizing:border-box; max-height:90dvh; overflow-y:auto; padding:30px; font-family:inherit; box-shadow:0 24px 80px #0004; }
+      .account-dialog h2 { margin:0 0 8px; font-size:1.35rem; }
+      .account-dialog .account-subtitle { color:#65756b; font-size:.85rem; margin:0 0 20px; }
+      .account-dialog fieldset { margin:22px 0 16px; padding:0; border:0; min-width:0; }
+      .account-dialog legend { width:100%; padding:0 0 12px; border-bottom:1px solid #e1e8e3; font-weight:600; }
+      .account-dialog label { font-size:.85rem; font-weight:600; }
+      .account-dialog input { font:inherit; color:#203c2e; }
+      .account-dialog input[readonly] { background:#f5f7f5; color:#526258; }
+      .account-dialog button:disabled { opacity:.55; cursor:wait; }
+      .account-dialog button[hidden] { display:none; }
+      .account-actions { display:flex; flex-wrap:wrap; gap:8px; }
+      .account-password { border-top:1px solid #e1e8e3; padding-top:18px; margin-top:20px; }
+      .account-password summary { cursor:pointer; font-weight:600; }
+      .account-footer { display:flex; justify-content:flex-end; border-top:1px solid #e1e8e3; padding-top:18px; margin-top:20px; }
+      .account-dialog [role=status] { font-size:.85rem; overflow-wrap:anywhere; }
+    `;
+    document.head.appendChild(style);
+    function dropdown(trigger, panel, wrapper) {
+      trigger.setAttribute("aria-expanded", "false");
+      trigger.setAttribute("aria-controls", panel.id);
+      function close() { panel.hidden = true; trigger.setAttribute("aria-expanded", "false"); }
+      trigger.addEventListener("click", () => { const open = panel.hidden; panel.hidden = !open; trigger.setAttribute("aria-expanded", String(open)); });
+      document.addEventListener("click", event => { if (!wrapper.contains(event.target)) close(); });
+      document.addEventListener("keydown", event => { if (event.key === "Escape" && !panel.hidden) { close(); trigger.focus(); } });
+      return close;
+    }
+    const wrapper = document.createElement("div");
+    wrapper.className = "header-control";
+    profile.before(wrapper);
+    wrapper.appendChild(profile);
+    profile.setAttribute("role", "button");
+    profile.tabIndex = 0;
+    profile.setAttribute("aria-label", "Open profile options");
+    profile.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); profile.click(); } });
+    const menu = document.createElement("div");
+    menu.id = "profile-options";
+    menu.className = "header-dropdown";
+    menu.hidden = true;
+    menu.innerHTML = '<button type="button" data-account="settings">Settings</button>';
+    wrapper.appendChild(menu);
+    const closeProfile = dropdown(profile, menu, wrapper);
+    const dialog = document.createElement("dialog");
+    dialog.className = "account-dialog";
+    dialog.setAttribute("aria-labelledby", "account-title");
+    document.body.appendChild(dialog);
+    menu.querySelector("button").addEventListener("click", async () => {
+      closeProfile();
+      dialog.innerHTML = '<h2 id="account-title">Staff Account Settings</h2><p class="account-subtitle">View and manage your staff information.</p><form data-profile><fieldset disabled><legend>Staff Information</legend><label>Full name<input name="fullName" required maxlength="120" autocomplete="name" readonly></label><label>Email address<input name="email" type="email" readonly></label><label>Phone number<input name="phone" type="tel" maxlength="30" autocomplete="tel" readonly></label><label>Role<input name="role" value="Staff" readonly></label></fieldset><div class="account-actions"><button type="button" data-edit disabled>Edit Information</button><button type="submit" hidden>Save Changes</button><button type="button" data-cancel-edit hidden>Cancel</button></div><p role="status"></p></form><details class="account-password"><summary>Change Password</summary><form data-password><label>Current password<input name="currentPassword" type="password" autocomplete="current-password" required></label><label>New password<input name="newPassword" type="password" autocomplete="new-password" minlength="8" required></label><label>Confirm new password<input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></label><p class="account-subtitle">Use at least 8 characters.</p><button type="submit" disabled>Update Password</button><p role="status"></p></form></details><div class="account-footer"><button type="button" data-close>Close</button></div>';
+      const form = dialog.querySelector("[data-profile]");
+      const fields = form.querySelector("fieldset");
+      let saved = getSavedSession();
+      function populate() {
+        form.elements.fullName.value = saved.fullName || "";
+        form.elements.email.value = saved.email || "";
+        form.elements.phone.value = saved.phone || "";
+      }
+      function setEditing(editing) {
+        form.elements.fullName.readOnly = !editing;
+        form.elements.phone.readOnly = !editing;
+        form.querySelector("[data-edit]").hidden = editing;
+        form.querySelector('[type="submit"]').hidden = !editing;
+        form.querySelector("[data-cancel-edit]").hidden = !editing;
+        if (editing) form.elements.fullName.focus();
+      }
+      populate();
+      form.querySelector("[data-edit]").addEventListener("click", () => { setEditing(true); form.querySelector('[role="status"]').textContent = ""; });
+      form.querySelector("[data-cancel-edit]").addEventListener("click", () => { populate(); setEditing(false); });
+      dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
+      dialog.addEventListener("close", () => dialog.querySelector("[data-password]")?.reset(), { once:true });
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const save = form.querySelector('[type="submit"]');
+        save.disabled = true;
+        form.querySelector("[data-cancel-edit]").disabled = true;
+        try {
+            const fullName = form.elements.fullName.value.trim();
+            const phone = form.elements.phone.value.trim();
+            if (!fullName) throw Error("Enter your full name.");
+            const db = await waitForMaslogDB();
+            if (!db?.updateOwnProfile) throw Error("Profile service is unavailable. Please try again.");
+            await db.updateOwnProfile({ fullName, phone });
+            localStorage.setItem("maslog_session_v2", JSON.stringify({ ...getSavedSession(), fullName, phone }));
+            saved = { ...saved, fullName, phone };
+            applyStaffShell();
+            setEditing(false);
+            form.querySelector('[role="status"]').textContent = "Staff information saved successfully.";
+        } catch (error) { form.querySelector('[role="status"]').textContent = error.message; }
+        finally { save.disabled = false; form.querySelector("[data-cancel-edit]").disabled = false; }
+      });
+      const passwordForm = dialog.querySelector("[data-password]");
+      passwordForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const submit = passwordForm.querySelector("button");
+        const message = passwordForm.querySelector('[role="status"]');
+        submit.disabled = true;
+        message.textContent = "";
+        try {
+          if (passwordForm.elements.newPassword.value !== passwordForm.elements.confirmPassword.value) throw Error("New passwords do not match.");
+          const db = await waitForMaslogDB();
+          if (!db?.changeOwnPassword) throw Error("Password service is unavailable. Please try again.");
+          await db.changeOwnPassword(passwordForm.elements.currentPassword.value, passwordForm.elements.newPassword.value);
+          passwordForm.reset();
+          message.textContent = "Password changed successfully.";
+        } catch (error) { message.textContent = error.message; }
+        finally { submit.disabled = false; }
+      });
+      dialog.showModal();
+      form.querySelector('[role="status"]').textContent = "Loading staff information...";
+      try {
+        const db = await waitForMaslogDB();
+        if (!db?.getOwnProfile) throw Error("Profile service is unavailable. Please reopen Settings to try again.");
+        saved = await db.getOwnProfile();
+        if (!dialog.open) return;
+        populate();
+        fields.disabled = false;
+        form.querySelector("[data-edit]").disabled = false;
+        passwordForm.querySelector("button").disabled = false;
+        form.querySelector('[role="status"]').textContent = "";
+      } catch (error) { form.querySelector('[role="status"]').textContent = error.message; }
+    });
+    const notifications = document.createElement("div");
+    notifications.className = "header-control";
+    notifications.innerHTML = '<button class="notification-bell" type="button" aria-label="Booking notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-count" hidden></span></button><div id="booking-notifications" class="header-dropdown" hidden><h3>Booking notifications</h3><p role="status">Loading bookings…</p><a href="online-booking.html?status=pending">Pending bookings <strong data-pending></strong></a><a href="online-booking.html?status=cancelled">Cancelled bookings <strong data-cancelled></strong></a></div>';
+    wrapper.before(notifications);
+    const bell = notifications.querySelector("button");
+    dropdown(bell, notifications.querySelector(".header-dropdown"), notifications);
+    window.updateHeaderBookingNotifications = bookings => {
+      const pending = bookings.filter(row => row.booking_status === "pending").length;
+      const cancelled = bookings.filter(row => ["cancelled", "canceled", "rejected"].includes(row.booking_status)).length;
+      notifications.querySelector("[data-pending]").textContent = pending;
+      notifications.querySelector("[data-cancelled]").textContent = cancelled;
+      notifications.querySelector('[role="status"]').textContent = pending + cancelled ? "Bookings to review" : "No pending or cancelled bookings";
+      const badge = notifications.querySelector(".notification-count");
+      badge.textContent = pending + cancelled;
+      badge.hidden = !pending && !cancelled;
+      bell.setAttribute("aria-label", `Booking notifications: ${pending} pending, ${cancelled} cancelled`);
+    };
+  }
+
   function startBookingNotifications() {
     let seen = null;
     let checking = false;
@@ -262,13 +462,14 @@
         const db = await waitForMaslogDB();
         if (!db?.listBookingNotifications) return;
         const bookings = await db.listBookingNotifications();
+        if (typeof window !== "undefined") window.updateHeaderBookingNotifications?.(bookings);
         if (getSavedSession()?.role !== "staff") return;
         const incoming = seen === null ? [] : bookings.filter(booking => !seen.has(String(booking.id)));
         if (seen === null) seen = new Set();
         bookings.forEach(booking => seen.add(String(booking.id)));
         try { sessionStorage.setItem(storageKey, JSON.stringify([...seen])); } catch { /* Keep in-memory deduplication. */ }
         setPendingBookingBadge(bookings.filter(booking => booking.booking_status === "pending").length);
-        if (incoming.length) showPopup(incoming);
+        if (incoming.length && (typeof localStorage === "undefined" || localStorage.getItem("maslog_booking_popups") !== "off")) showPopup(incoming);
       } catch (error) {
         console.warn("Unable to check for new bookings; will retry.", error);
       } finally {
@@ -278,6 +479,7 @@
     check();
     setInterval(check, 10000);
     document.addEventListener("visibilitychange", check);
+    if (typeof window !== "undefined") window.addEventListener("maslog:booking-status-changed", check);
   }
 
   if (document.readyState === "loading") {

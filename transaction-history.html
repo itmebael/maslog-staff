@@ -395,13 +395,16 @@
     txBody.addEventListener("click", async (event) => {
       const button = event.target.closest(".btn-void-transaction");
       if (!button) return;
-      const reason = prompt(`Why are you voiding ${button.dataset.code}?`);
+      const reason = await window.requestActionReason({
+        title: "Void Transaction",
+        description: `Enter the reason for voiding ${button.dataset.code}. It will remain in history and stop counting toward collected revenue.`,
+        confirmLabel: "Confirm Void",
+      });
       if (reason === null) return;
       if (!reason.trim()) {
         alert("Enter a reason before voiding this transaction.");
         return;
       }
-      if (!confirm(`Void ${button.dataset.code}? It will remain in history and stop counting toward collected revenue.`)) return;
       button.disabled = true;
       try {
         await MaslogDB.voidWalkInTransaction(button.dataset.id, reason);

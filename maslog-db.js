@@ -4,6 +4,43 @@
 (function (global) {
   const db = {};
 
+  db.getOwnProfile = async function () {
+    const session = MaslogConfig.getSession();
+    if (!session?.userId || session.role !== "staff") throw new Error("Please sign in again.");
+    const { data, error } = await sb().from("users").select("full_name, email, phone")
+      .eq("id", session.userId).single();
+    if (error) throw error;
+    return { fullName: data.full_name, email: data.email, phone: data.phone };
+  };
+
+  db.changeOwnPassword = async function (currentPassword, newPassword) {
+    const session = MaslogConfig.getSession();
+    if (!session?.userId || session.role !== "staff") throw new Error("Please sign in again.");
+    if (String(newPassword).length < 8) throw new Error("Use at least 8 characters for your new password.");
+    if (currentPassword === newPassword) throw new Error("Choose a password different from your current password.");
+    const currentHash = await MaslogConfig.sha256(currentPassword);
+    const { data: user, error: readError } = await sb().from("users").select("password_hash")
+      .eq("id", session.userId).single();
+    if (readError) throw readError;
+    if (user.password_hash !== currentHash) throw new Error("Current password is incorrect.");
+    const passwordHash = await MaslogConfig.sha256(newPassword);
+    const { data, error } = await sb().from("users")
+      .update({ password_hash: passwordHash, updated_at: new Date().toISOString() })
+      .eq("id", session.userId).eq("password_hash", currentHash).select("id").single();
+    if (error) throw error;
+    if (!data) throw new Error("Password was not changed. Please try again.");
+  };
+
+  db.updateOwnProfile = async function ({ fullName, phone }) {
+    const session = MaslogConfig.getSession();
+    if (!session?.userId || session.role !== "staff") throw new Error("Please sign in again.");
+    const { data, error } = await sb().from("users")
+      .update({ full_name: fullName, phone, updated_at: new Date().toISOString() })
+      .eq("id", session.userId).select("id").single();
+    if (error) throw error;
+    if (!data) throw new Error("Profile was not saved. Please try again.");
+  };
+
   function sb() {
     return MaslogConfig.getClient();
   }
@@ -490,6 +527,12 @@
 
   db.updateClientVerification = async function (profileId, userId, patch) {
     const updates = {};
+    if (patch.reviewStatus === "rejected") {
+      const reason = String(patch.rejectReason || "").trim();
+      if (!reason) throw new Error("A rejection reason is required.");
+      if (reason.length > 500) throw new Error("Keep the reason within 500 characters.");
+      updates.reject_reason = reason;
+    }
     if (patch.cameraVerified != null) updates.camera_verified = patch.cameraVerified;
     if (patch.idVerified != null) updates.id_verified = patch.idVerified;
     if (patch.gmailStaffVerified != null) updates.gmail_staff_verified = patch.gmailStaffVerified;
@@ -1058,6 +1101,9 @@
   db.listResourceAvailability = async function (date) {
     const { data, error } = await sb().from("resource_reservations").select("id, resource_key, hours, booking_id, walk_in_item_id").eq("service_date", date);
     if (error) throw new Error("Availability could not be checked. Apply sql/supabase-availability.sql and retry.");
+    // Reservations belong to a service date and expire at midnight in resort time.
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+    if (date < today) return [];
     return (data || []).map((row) => {
       const [start, end] = row.hours.replace(/[\[\]()]/g, "").split(",").map(Number);
       return { id: row.id, bookingId: row.booking_id, walkInItemId: row.walk_in_item_id, key: row.resource_key, start, end };
@@ -1068,6 +1114,17 @@
     if (session?.role !== "staff") throw new Error("Sign in as staff to release a rental.");
     let result;
     if (reservation.bookingId) {
+      if (reservation.key.startsWith("property:")) {
+        const { data: booking, error } = await sb().from("bookings").select("booking_date, booking_status")
+          .eq("id", reservation.bookingId).single();
+        if (error) throw error;
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+        const expired = booking.booking_date < today;
+        const cancelled = ["cancelled", "rejected"].includes(booking.booking_status);
+        if (!expired && !cancelled && !await db.hasValidQrVerification(reservation.bookingId)) {
+          throw new Error("This customer has not checked in. The cottage stays reserved until midnight after the booking date or cancellation.");
+        }
+      }
       const column = reservation.key.startsWith("property:") ? "property_released" : "partnership_released";
       result = await sb().from("bookings").update({ [column]: true }).eq("id", reservation.bookingId).select("id").single();
     } else if (reservation.walkInItemId) {
@@ -1307,6 +1364,8 @@
         contact: user.phone || user.email || "",
         date: b.booking_date,
         propertyName: b.property_name || "Entrance Fee Only",
+        propertyId: b.property_id || null,
+        propertyReleased: !!b.property_released || b.booking_date < new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()),
         // Completed bookings count as paid even if an older row still has amount_paid = 0.
         amountPaid,
         adults: Number(b.adults || 0),
@@ -1351,12 +1410,20 @@
     return count || 0;
   };
 
-  db.updateBookingStatus = async function (bookingId, status) {
+  db.updateBookingStatus = async function (bookingId, status, reason) {
     const session = MaslogConfig.getSession();
     const updates = {
       booking_status: status,
       reviewed_at: new Date().toISOString(),
     };
+    if (["cancelled", "rejected", "no_show"].includes(status)) {
+      const cleanReason = String(reason || "").trim();
+      if (!cleanReason) throw new Error("A reason is required to reject or cancel a booking.");
+      if (cleanReason.length > 500) throw new Error("Keep the reason within 500 characters.");
+      const { data, error } = await sb().from("bookings").select("notes").eq("id", bookingId).single();
+      if (error) throw error;
+      updates.notes = [data.notes, `[${status} by staff ${session?.userId || "unknown"} at ${updates.reviewed_at}] ${cleanReason}`].filter(Boolean).join("\n");
+    }
     const reviewerId = Number(session?.userId);
     if (Number.isFinite(reviewerId)) updates.reviewed_by = reviewerId;
 
@@ -1508,6 +1575,7 @@
   };
 
   db.voidWalkInTransaction = async function (transactionId, reason) {
+    if (!String(reason || "").trim()) throw new Error("A void reason is required.");
     const { data, error } = await sb().rpc("void_walk_in_transaction", {
       p_transaction_id: Number(transactionId),
       p_reason: String(reason || "").trim(),

@@ -401,6 +401,7 @@
         ["Contact", booking.contact || "-"],
         ["Date", dateLabel(booking.date) || "-"],
         ["Package / Service", booking.propertyName || "-"],
+        ...(booking.propertyId ? [["Cottage", booking.propertyReleased ? "Released / Available" : "Reserved"]] : []),
         ["Guests", `${booking.guests || 0} (${guestBreakdown})`],
         ["Booking Status", booking.status || "pending"],
         ["Payment Status", booking.paymentStatus || "pending"],
@@ -431,10 +432,13 @@
       const isConfirmed = currentStatus === "confirmed" || currentStatus === "approved";
       const needsAmountConfirmation = booking.amountPaid == null || Number(booking.amountPaid) < Number(booking.total || 0);
       const canConfirmAmount = isPending || (isConfirmed && needsAmountConfirmation);
-      bookingModalActions.classList.toggle("open", canConfirmAmount || isConfirmed);
+      const canReleaseCottage = !!booking.propertyId && !booking.propertyReleased && !!booking.checkedInAt && (isConfirmed || currentStatus === "completed");
+      const canCancelBooking = isPending || (isConfirmed && !booking.checkedInAt);
+      bookingModalActions.classList.toggle("open", canConfirmAmount || canReleaseCottage || canCancelBooking);
       confirmAmountBtn.hidden = !canConfirmAmount;
-      rejectBookingBtn.hidden = !isPending;
-      releaseBookingBtn.hidden = !isConfirmed;
+      rejectBookingBtn.hidden = !canCancelBooking;
+      rejectBookingBtn.textContent = "Cancel Booking";
+      releaseBookingBtn.hidden = !canReleaseCottage;
       bookingModal.classList.add("open");
       bookingModal.setAttribute("aria-hidden", "false");
       try {
@@ -500,12 +504,12 @@
       bookingModalActions.classList.remove("open");
     }
 
-    async function changeSelectedBookingStatus(status) {
+    async function changeSelectedBookingStatus(status, reason) {
       if (!selectedBooking?.id) return;
       const buttons = [confirmAmountBtn, rejectBookingBtn, releaseBookingBtn];
       buttons.forEach((btn) => (btn.disabled = true));
       try {
-        await MaslogDB.updateBookingStatus(selectedBooking.id, status);
+        await MaslogDB.updateBookingStatus(selectedBooking.id, status, reason);
         adminBookings = await MaslogDB.listAdminBookings();
         renderBookings();
         window.dispatchEvent(new Event("maslog:booking-status-changed"));
@@ -592,12 +596,35 @@
       renderBookings();
     });
     statusFilter.addEventListener("change", renderBookings);
+    const requestedStatus = new URLSearchParams(location.search).get("status");
+    if (["pending", "cancelled"].includes(requestedStatus)) {
+      statusFilter.value = requestedStatus === "pending" ? "Pending" : "Cancelled";
+    }
     document.querySelector("[data-date-range]")?.addEventListener("daterangechange", renderBookings);
     confirmAmountBtn.addEventListener("click", confirmSelectedBookingAmount);
-    rejectBookingBtn.addEventListener("click", () => changeSelectedBookingStatus("cancelled"));
-    releaseBookingBtn.addEventListener("click", () => {
-      if (confirm("Release this cottage and mark the booking completed?")) {
-        changeSelectedBookingStatus("completed");
+    rejectBookingBtn.addEventListener("click", async () => {
+      if (!selectedBooking) return;
+      const reason = await window.requestActionReason({
+        title: "Cancel Booking",
+        description: `Enter the reason for rejecting or cancelling booking ${selectedBooking.code}. The cottage reservation will be released.`,
+        confirmLabel: "Confirm Cancellation",
+      });
+      if (reason !== null) await changeSelectedBookingStatus("cancelled", reason);
+    });
+    releaseBookingBtn.addEventListener("click", async () => {
+      if (!selectedBooking?.propertyId || selectedBooking.propertyReleased || !selectedBooking.checkedInAt) return;
+      const buttons = [confirmAmountBtn, rejectBookingBtn, releaseBookingBtn];
+      buttons.forEach(button => { button.disabled = true; });
+      try {
+        await MaslogDB.releaseRental({ bookingId: selectedBooking.id, key: `property:${selectedBooking.propertyId}` });
+        adminBookings = await MaslogDB.listAdminBookings();
+        renderBookings();
+        window.dispatchEvent(new Event("maslog:booking-status-changed"));
+        closeDetails();
+      } catch (error) {
+        alert(error.message || "Could not release cottage. Please try again.");
+      } finally {
+        buttons.forEach(button => { button.disabled = false; });
       }
     });
     closeBookingModal.addEventListener("click", closeDetails);
