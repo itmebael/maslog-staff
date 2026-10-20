@@ -420,12 +420,24 @@
     wrapper.before(notifications);
     const bell = notifications.querySelector("button");
     dropdown(bell, notifications.querySelector(".header-dropdown"), notifications);
+    const readKey = `maslog_notification_reads:staff:${getSavedSession()?.userId || getSavedSession()?.email || "staff"}`;
+    let read = new Set(), currentBookings = [];
+    try { read = new Set(JSON.parse(localStorage.getItem(readKey) || "[]")); } catch { /* Use memory when storage is unavailable. */ }
+    const notificationStatus = row => row.booking_status === "pending" ? "pending" : ["cancelled", "canceled", "rejected"].includes(row.booking_status) ? "cancelled" : null;
+    notifications.querySelectorAll(".header-dropdown a").forEach(link => link.addEventListener("click", () => {
+      const status = link.querySelector("[data-pending]") ? "pending" : "cancelled";
+      currentBookings.filter(row => notificationStatus(row) === status).forEach(row => read.add(`${status}:${row.id}`));
+      try { localStorage.setItem(readKey, JSON.stringify([...read])); } catch { /* Keep read state in memory. */ }
+      window.updateHeaderBookingNotifications(currentBookings);
+    }));
     window.updateHeaderBookingNotifications = bookings => {
-      const pending = bookings.filter(row => row.booking_status === "pending").length;
-      const cancelled = bookings.filter(row => ["cancelled", "canceled", "rejected"].includes(row.booking_status)).length;
+      currentBookings = bookings;
+      const unread = bookings.filter(row => !read.has(`${notificationStatus(row)}:${row.id}`));
+      const pending = unread.filter(row => notificationStatus(row) === "pending").length;
+      const cancelled = unread.filter(row => notificationStatus(row) === "cancelled").length;
       notifications.querySelector("[data-pending]").textContent = pending;
       notifications.querySelector("[data-cancelled]").textContent = cancelled;
-      notifications.querySelector('[role="status"]').textContent = pending + cancelled ? "Bookings to review" : "No pending or cancelled bookings";
+      notifications.querySelector('[role="status"]').textContent = pending + cancelled ? "Unread booking updates" : "You're all caught up.";
       const badge = notifications.querySelector(".notification-count");
       badge.textContent = pending + cancelled;
       badge.hidden = !pending && !cancelled;

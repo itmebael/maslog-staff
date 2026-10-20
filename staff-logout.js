@@ -1,4 +1,5 @@
 (function () {
+  let logoutTrigger = null;
   function ensureModal() {
     if (document.getElementById("logoutOverlay")) return;
 
@@ -32,6 +33,7 @@
       overlay.classList.remove("open");
       overlay.style.display = "none";
       overlay.setAttribute("aria-hidden", "true");
+      logoutTrigger?.focus();
     };
 
     const open = () => {
@@ -39,6 +41,7 @@
       overlay.style.display = "flex";
       overlay.classList.add("open");
       overlay.setAttribute("aria-hidden", "false");
+      document.getElementById("logoutCancel").focus();
     };
 
     document.getElementById("logoutCancel").addEventListener("click", (e) => {
@@ -58,7 +61,14 @@
       if (e.target === overlay) close();
     });
     document.addEventListener("keydown", (e) => {
+      if (overlay.hidden) return;
       if (e.key === "Escape") close();
+      if (e.key === "Tab") {
+        const cancel = document.getElementById("logoutCancel");
+        const confirm = document.getElementById("logoutConfirm");
+        if (e.shiftKey && document.activeElement === cancel) { e.preventDefault();confirm.focus(); }
+        else if (!e.shiftKey && document.activeElement === confirm) { e.preventDefault();cancel.focus(); }
+      }
     });
 
     overlay._openLogout = open;
@@ -68,15 +78,18 @@
   function openModal(e) {
     e.preventDefault();
     e.stopPropagation();
+    logoutTrigger = e.target.closest(".btn-logout");
     ensureModal();
     const overlay = document.getElementById("logoutOverlay");
     if (overlay && overlay._openLogout) overlay._openLogout();
   }
 
-  document.addEventListener("DOMContentLoaded", () => {
+  function setupLogout() {
     ensureModal();
-    document.querySelectorAll("a.btn-logout").forEach((link) => {
-      link.addEventListener("click", openModal);
-    });
-  });
+    document.addEventListener("click", (event) => {
+      if (event.target.closest(".btn-logout")) openModal(event);
+    }, true);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setupLogout);
+  else setupLogout();
 })();
