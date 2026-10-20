@@ -21,8 +21,14 @@
     }
     for (const item of filtered) {
       const row = body.insertRow();
-      for (const value of [item.code, item.customer, item.date, item.reason, item.state === 'requested' ? 'Awaiting confirmation' : 'Cancelled']) row.insertCell().textContent = value || '—';
+      const labels = ['Booking', 'Customer', 'Visit date', 'Cancellation reason', 'Status'];
+      [item.code, item.customer, item.date, item.reason, item.state === 'requested' ? 'Awaiting confirmation' : 'Cancelled'].forEach((value, index) => {
+        const cell = row.insertCell();
+        cell.dataset.label = labels[index];
+        cell.textContent = value || '—';
+      });
       const actions = row.insertCell();
+      actions.dataset.label = 'Action';
       if (item.requestId && item.state !== 'requested') {
         const open = document.createElement('button');open.type = 'button';open.textContent = 'Open conversation';
         open.addEventListener('click', () => {
