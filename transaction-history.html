@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Transaction History — Maslog Cold Spring</title>
+  <title>Transaction History â€” Maslog Cold Spring</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="staff.css?v=7" />
   <link rel="stylesheet" href="staff-extra.css?v=5" />
   <link rel="stylesheet" href="date-range.css?v=2" />
-  <script src="portal-nav.js?v=6" defer></script>
+  <script src="portal-nav.js?v=7" defer></script>
   <script src="staff-logout.js?v=2" defer></script>
   <script src="date-range.js?v=2" defer></script>
-  <link rel="stylesheet" href="staff-layout.css?v=4" />
+  <link rel="stylesheet" href="staff-layout.css?v=6" />
   <style>
     .staff-layout .filters.history-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: start; gap: 1rem; }
     .history-filters .filter-field,
@@ -28,6 +28,7 @@
       .staff-layout .history-filters > .btn { margin-top: 0; width: 100%; justify-content: center; }
     }
   </style>
+  <script src="input-capitalization.js?v=2" defer></script>
 </head>
 <body class="responsive-header staff-layout">
   <div class="shell">
@@ -63,13 +64,6 @@
           <p>Search and review past receipts and payments.</p>
         </div>
         <div class="top-actions">
-          <form class="search-group" onsubmit="return false;">
-            <div class="field">
-              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input type="search" placeholder="Search transactions, customers..." />
-            </div>
-            <button class="btn-search" type="submit">SEARCH</button>
-          </form>
           <div class="profile">
             <div class="avatar-fallback">AB</div>
             <div><strong>Arianne B.</strong><span>Staff</span></div>
@@ -158,11 +152,11 @@
           <div class="pagination">
             <p class="info">Showing 6 of 184 transactions</p>
             <div class="pages">
-              <button type="button" aria-label="Previous">‹</button>
+              <button type="button" aria-label="Previous">â€¹</button>
               <button type="button" class="active">1</button>
               <button type="button">2</button>
               <button type="button">3</button>
-              <button type="button" aria-label="Next">›</button>
+              <button type="button" aria-label="Next">â€º</button>
             </div>
           </div>
         </section>
@@ -327,7 +321,7 @@
       txBody.innerHTML = filtered.map((t) => {
         const receiptId = String(t.code || "");
         const shortReceiptId = receiptId.length > 16
-          ? `${receiptId.slice(0, 8)}…${receiptId.slice(-5)}`
+          ? `${receiptId.slice(0, 8)}â€¦${receiptId.slice(-5)}`
           : receiptId;
         return `
         <tr data-date="${dateKey(historyDate(t))}">
@@ -339,7 +333,7 @@
           <td><span class="tag ${tagClass(t.source, t.status)}">${t.status || ""}</span></td>
           <td>${t.source === "Walk-in" && String(t.status).toLowerCase() === "completed" && (!isStaffSession || String(t.staffUserId) === String(session?.userId))
             ? `<button type="button" class="btn-void-transaction" data-id="${Number(t.id)}" data-code="${String(t.code || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">Void</button>`
-            : "—"}</td>
+            : "â€”"}</td>
         </tr>
       `;
       }).join("");
@@ -387,8 +381,7 @@
 
     function exportVisibleTransactions() {
       if (!exportSnapshot.length) return;
-      const html = `<!doctype html><html><head><meta charset="UTF-8">
-</head><body>${exportTable(exportSnapshot)}</body></html>`;
+      const html = `<!doctype html><html><head><meta charset="UTF-8"></head><body>${exportTable(exportSnapshot)}</body></html>`;
       const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");

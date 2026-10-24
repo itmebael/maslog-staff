@@ -770,10 +770,11 @@
   <link rel="stylesheet" href="staff-extra.css?v=5" />
   <link rel="stylesheet" href="date-range.css?v=2" />
   <script>localStorage.setItem("portal", "staff");</script>
-  <script src="portal-nav.js?v=6" defer></script>
+  <script src="portal-nav.js?v=7" defer></script>
   <script src="staff-logout.js?v=2" defer></script>
   <script src="date-range.js?v=2" defer></script>
-  <link rel="stylesheet" href="staff-layout.css?v=4" />
+  <link rel="stylesheet" href="staff-layout.css?v=6" />
+  <script src="input-capitalization.js?v=2" defer></script>
 </head>
 <body class="responsive-header dashboard-page staff-layout">
   <div class="shell">
@@ -824,13 +825,6 @@
           <p>Overview of resort operations and revenue.</p>
         </div>
         <div class="top-actions">
-          <form class="search-group" onsubmit="return false;">
-            <div class="field">
-              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input type="search" placeholder="search transaction" aria-label="Search transaction" />
-            </div>
-            <button class="btn-search" type="submit">SEARCH</button>
-          </form>
           <div class="profile">
             <div class="avatar-fallback" aria-hidden="true">NF</div>
             <div>
@@ -977,16 +971,6 @@
               <h3>Recent Transactions</h3>
               <p style="font-size:0.78rem;color:var(--text-muted);margin-top:0.2rem;">Latest bookings and entrance payments.</p>
             </div>
-            <div class="tx-tools">
-              <div class="mini-search">
-                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <input type="search" id="txSearch" placeholder="Search ID or Name..." aria-label="Search transactions" />
-              </div>
-              <button type="button" class="btn-filter">
-                <svg viewBox="0 0 24 24"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>
-                Filter
-              </button>
-            </div>
           </div>
 
           <div class="table-wrap">
@@ -1121,7 +1105,6 @@
       },
     });
 
-    const txSearch = document.getElementById("txSearch");
     const headerSearch = document.querySelector(".top-actions .search-group input[type='search']");
     const txBody = document.getElementById("txBody");
     let dashboardTransactions = [];
@@ -1183,7 +1166,7 @@
     }
 
     function filteredTransactions() {
-      const q = String(txSearch.value || headerSearch?.value || "").toLowerCase().trim();
+      const q = String(headerSearch?.value || "").toLowerCase().trim();
       return dashboardTransactions.filter((t) => {
         const matchesText = !q || [t.code, t.customer, t.source, t.type, t.status].join(" ").toLowerCase().includes(q);
         return matchesText && isInActiveRange(t);
@@ -1349,13 +1332,7 @@
       renderRows(filteredTransactions());
     }
 
-    txSearch.addEventListener("input", () => {
-      if (headerSearch) headerSearch.value = txSearch.value;
-      applyTextFilter(txSearch.value);
-    });
-
     headerSearch?.addEventListener("input", () => {
-      txSearch.value = headerSearch.value;
       applyTextFilter(headerSearch.value);
     });
 
@@ -1374,10 +1351,6 @@
         "Entrance: " + money(row.entranceTotal), "Property rentals: " + money(row.propertyTotal),
         "Tax / discounts / other adjustments: " + money(row.total - row.entranceTotal - row.propertyTotal),
       ].join("\n"));
-    });
-    document.querySelector(".btn-filter").addEventListener("click", () => {
-      document.querySelector("[data-date-range]").scrollIntoView({ behavior: "smooth" });
-      document.querySelector("[data-preset-select]").focus();
     });
     loadDashboardTransactions();
     refreshOccupancy();

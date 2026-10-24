@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="staff.css?v=7" />
   <link rel="stylesheet" href="staff-extra.css?v=5" />
   <script>localStorage.setItem("portal", "staff");</script>
-  <script src="portal-nav.js?v=6" defer></script>
+  <script src="portal-nav.js?v=7" defer></script>
   <script src="staff-logout.js?v=2" defer></script>
   <style>
     .fees-layout {
@@ -289,7 +289,8 @@
       .pic-grid { grid-template-columns: repeat(2, 1fr); }
     }
   </style>
-  <link rel="stylesheet" href="staff-layout.css?v=4" />
+  <link rel="stylesheet" href="staff-layout.css?v=6" />
+  <script src="input-capitalization.js?v=2" defer></script>
 </head>
 <body class="responsive-header staff-layout">
   <div class="shell">
@@ -324,13 +325,6 @@
           <p>Manage online booking properties, GCash QR, and availability.</p>
         </div>
         <div class="top-actions">
-          <form class="search-group" onsubmit="return false;">
-            <div class="field">
-              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input type="search" id="feeSearch" placeholder="Search properties..." />
-            </div>
-            <button class="btn-search" type="submit">SEARCH</button>
-          </form>
           <div class="profile">
             <div class="avatar-fallback">NF</div>
             <div><strong>Neneth Fabilla</strong><span>Staff</span></div>

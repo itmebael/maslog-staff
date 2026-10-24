@@ -102,6 +102,7 @@
     const brandP = document.querySelector(".brand p");
     if (brandP) brandP.textContent = "Staff Portal";
 
+    const logout = document.querySelector(".sidebar .btn-logout");
     const nav = document.querySelector(".sidebar .nav");
     if (nav) {
       nav.innerHTML = staffLinks
@@ -110,6 +111,11 @@
           return `<a class="${active.trim()}" href="${item.href}">${item.icon}${item.label}</a>`;
         })
         .join("");
+      const logoutLink = logout || document.createElement("a");
+      logoutLink.className = "btn-logout";
+      logoutLink.href = "index.html";
+      logoutLink.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Log Out';
+      nav.appendChild(logoutLink);
     }
 
     // Remove admin-only sidebar user blocks if any, keep logout
@@ -278,6 +284,16 @@
       .header-dropdown h3 { margin:4px 8px 10px; font-size:1rem; }
       .header-dropdown button, .header-dropdown a { display:block; width:100%; box-sizing:border-box; padding:12px; border:0; border-radius:8px; background:transparent; color:inherit; text-align:left; text-decoration:none; font:inherit; cursor:pointer; }
       .header-dropdown button:hover, .header-dropdown a:hover { background:#eef8f1; }
+      #booking-notifications { width:350px; max-height:calc(100dvh - 100px); overflow-y:auto; }
+      #booking-notifications .notification-header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 4px 12px; border-bottom:1px solid #e7eee9; margin-bottom:4px; }
+      #booking-notifications .notification-header h3 { margin:0; line-height:1.4; }
+      #booking-notifications .notification-close { display:grid; place-items:center; flex:0 0 32px; width:32px; height:32px; padding:0; border:0; border-radius:8px; background:#f2f7f4; color:#365747; font:24px/1 Arial,sans-serif; cursor:pointer; text-align:center; }
+      #booking-notifications .notification-close:hover { background:#e2eee6; }
+      #booking-notifications .notification-close:focus-visible { outline:2px solid #17643b; outline-offset:2px; }
+      #booking-notifications a { display:grid; grid-template-columns:minmax(0,1fr) 32px; align-items:center; gap:12px; font-size:14px; }
+      #booking-notifications a strong { width:32px; text-align:right; font-variant-numeric:tabular-nums; }
+      #booking-notifications p { margin:12px 4px; font-size:12px; color:#61756a; }
+      @media (max-width:900px) { #booking-notifications { width:auto; max-height:calc(100dvh - var(--dropdown-top, 80px) - 16px); } }
       .notification-bell { position:relative; display:grid; place-items:center; width:50px; height:54px; border:0; border-radius:14px; background:#fff; color:#17643b; cursor:pointer; }
       .notification-bell svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; }
       .notification-count { position:absolute; top:-5px; right:-5px; border-radius:20px; padding:3px 6px; background:#dd493f; color:white; font-size:11px; }
@@ -304,7 +320,7 @@
       .account-dialog [role=status] { font-size:.85rem; overflow-wrap:anywhere; }
     `;
     document.head.appendChild(style);
-    function dropdown(trigger, panel, wrapper) {
+    function dropdown(trigger, panel, wrapper, closeOnOutside = true) {
       trigger.setAttribute("aria-expanded", "false");
       trigger.setAttribute("aria-controls", panel.id);
       function close() { panel.hidden = true; trigger.setAttribute("aria-expanded", "false"); }
@@ -316,7 +332,7 @@
       trigger.addEventListener("click", () => { const open = panel.hidden; panel.hidden = !open; trigger.setAttribute("aria-expanded", String(open)); positionPanel(); });
       window.addEventListener("resize", positionPanel);
       window.addEventListener("scroll", positionPanel, true);
-      document.addEventListener("click", event => { if (!wrapper.contains(event.target)) close(); });
+      if (closeOnOutside) document.addEventListener("click", event => { if (!wrapper.contains(event.target)) close(); });
       document.addEventListener("keydown", event => { if (event.key === "Escape" && !panel.hidden) { close(); trigger.focus(); } });
       return close;
     }
@@ -419,7 +435,18 @@
     notifications.innerHTML = '<button class="notification-bell" type="button" aria-label="Booking notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-count" hidden></span></button><div id="booking-notifications" class="header-dropdown" hidden><h3>Booking notifications</h3><p role="status">Loading bookings…</p><a href="online-booking.html?status=pending">Pending bookings <strong data-pending></strong></a><a href="cancellations.html">Cancelled bookings <strong data-cancelled></strong></a></div>';
     wrapper.before(notifications);
     const bell = notifications.querySelector("button");
-    dropdown(bell, notifications.querySelector(".header-dropdown"), notifications);
+    const notificationPanel = notifications.querySelector(".header-dropdown");
+    const closeNotifications = dropdown(bell, notificationPanel, notifications, false);
+    const closeNotificationButton = document.createElement("button");
+    closeNotificationButton.type = "button";
+    closeNotificationButton.setAttribute("aria-label", "Close notifications");
+    closeNotificationButton.textContent = "\u00d7";
+    closeNotificationButton.className = "notification-close";
+    const notificationHeader = document.createElement("div");
+    notificationHeader.className = "notification-header";
+    notificationHeader.append(notificationPanel.querySelector("h3"), closeNotificationButton);
+    notificationPanel.prepend(notificationHeader);
+    closeNotificationButton.addEventListener("click", () => { closeNotifications(); bell.focus(); });
     const readKey = `maslog_notification_reads:staff:${getSavedSession()?.userId || getSavedSession()?.email || "staff"}`;
     let read = new Set(), currentBookings = [];
     try { read = new Set(JSON.parse(localStorage.getItem(readKey) || "[]")); } catch { /* Use memory when storage is unavailable. */ }

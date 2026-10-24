@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="staff.css?v=7" />
   <link rel="stylesheet" href="staff-extra.css?v=5" />
   <link rel="stylesheet" href="date-range.css?v=2" />
-  <script src="portal-nav.js?v=6" defer></script>
+  <script src="portal-nav.js?v=7" defer></script>
   <script src="staff-logout.js?v=2" defer></script>
   <script src="date-range.js?v=2" defer></script>
   <style>
@@ -23,7 +23,7 @@
     .booking-modal-backdrop {
       position: fixed;
       inset: 0;
-      z-index: 1000;
+      z-index: 2000;
       display: none;
       align-items: center;
       justify-content: center;
@@ -127,7 +127,7 @@
       .booking-action-btn { width: 100%; }
     }
   </style>
-  <link rel="stylesheet" href="staff-layout.css?v=4" />
+  <link rel="stylesheet" href="staff-layout.css?v=6" />
   <style>
     .staff-layout .filters.booking-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: start; gap: 1rem; }
     .booking-filters .filter-field,
@@ -142,6 +142,7 @@
       .staff-layout .booking-filters > .btn { margin-top: 0; width: 100%; }
     }
   </style>
+  <script src="input-capitalization.js?v=2" defer></script>
 </head>
 <body class="responsive-header online-booking-page staff-layout">
   <div class="shell">
@@ -177,13 +178,6 @@
           <p>Dashboard / Booking / <span style="color:#b5e48c;">All Bookings</span></p>
         </div>
         <div class="top-actions">
-          <form class="search-group" onsubmit="return false;">
-            <div class="field">
-              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input type="search" placeholder="Search booking..." />
-            </div>
-            <button class="btn-search" type="submit">SEARCH</button>
-          </form>
           <div class="profile">
             <div class="avatar-fallback">AB</div>
             <div><strong>Arianne B.</strong><span>Staff</span></div>
@@ -582,7 +576,7 @@
       });
 
       if (!filtered.length) {
-        bookingBody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#6b7280;padding:1.2rem;">No online bookings found in the database</td></tr>';
+        bookingBody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#6b7280;padding:1.2rem;">No online bookings found</td></tr>';
         return;
       }
 
@@ -654,9 +648,7 @@
       }
     });
     closeBookingModal.addEventListener("click", closeDetails);
-    bookingModal.addEventListener("click", (e) => {
-      if (e.target === bookingModal) closeDetails();
-    });
+
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") closeDetails();
     });

@@ -665,9 +665,10 @@
       .catalog-tabs [role="tab"] { padding: .75rem .4rem; }
     }
   </style>
-  <script src="portal-nav.js?v=6" defer></script>
+  <script src="portal-nav.js?v=7" defer></script>
   <script src="staff-logout.js?v=2" defer></script>
-  <link rel="stylesheet" href="staff-layout.css?v=4" />
+  <link rel="stylesheet" href="staff-layout.css?v=6" />
+  <script src="input-capitalization.js?v=2" defer></script>
 </head>
 <body class="responsive-header staff-layout">
   <div class="shell">
@@ -703,13 +704,6 @@
           <p id="liveStamp">Tuesday, June 10, 2025 • 10:42 AM</p>
         </div>
         <div class="top-actions">
-          <form class="search-group" onsubmit="return false;">
-            <div class="field">
-              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input type="search" placeholder="Search fees or rentals..." />
-            </div>
-            <button class="btn-search" type="submit">SEARCH</button>
-          </form>
           <div class="profile">
             <div class="avatar-fallback">NF</div>
             <div><strong>Neneth Fabilla</strong><span>Staff</span></div>
@@ -764,8 +758,8 @@
               <div class="grand"><span>Total</span><span id="total">₱0.00</span></div>
             </div>
             <div class="pay-methods">
-              <button type="button" class="active" data-pay="cash">Cash</button>
-              <button type="button" data-pay="gcash">GCash</button>
+              <button type="button" class="active" data-pay="cash" aria-pressed="true">Cash</button>
+              <button type="button" data-pay="gcash" aria-pressed="false">GCash</button>
             </div>
             <button type="button" class="btn btn-receipt" id="receiptBtn">
               <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
@@ -1109,6 +1103,16 @@
 
     }
 
+    const paymentButtons = document.querySelectorAll('.pay-methods button[data-pay]');
+    paymentButtons.forEach(button => {
+      button.addEventListener('click', () => {
+        paymentButtons.forEach(option => {
+          const selected = option === button;
+          option.classList.toggle('active', selected);
+          option.setAttribute('aria-pressed', String(selected));
+        });
+      });
+    });
     function currentTotals() {
       const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
       const tax = 0;

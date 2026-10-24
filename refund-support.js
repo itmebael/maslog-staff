@@ -191,6 +191,7 @@
     const unread = messages.some(incoming) || notices.some(n => !n.is_read) || (staff && requests.some(r => !r.confirmed_at));
     document.querySelectorAll(staff ? 'a[href="cancellations.html"]' : 'a[href="customer-service.html"]').forEach(link => {
       link.querySelector('.support-dot')?.remove();
+      if (link.closest('#booking-notifications')) return;
       if (unread) {
         const dot = document.createElement('span'); dot.className = 'support-dot'; dot.setAttribute('role', 'img'); dot.setAttribute('aria-label', 'Unread support messages'); link.append(dot);
       }
