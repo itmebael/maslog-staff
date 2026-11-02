@@ -22,7 +22,7 @@
     for (const item of filtered) {
       const row = body.insertRow();
       const labels = ['Booking', 'Customer', 'Visit date', 'Cancellation reason', 'Status'];
-      [item.code, item.customer, item.date, item.reason, item.state === 'requested' ? 'Awaiting confirmation' : 'Cancelled'].forEach((value, index) => {
+      [item.code, item.customer, item.date, item.reason, item.state === 'requested' ? 'Cancelled — refund confirmation pending' : 'Cancelled'].forEach((value, index) => {
         const cell = row.insertCell();
         cell.dataset.label = labels[index];
         cell.textContent = value || '—';
@@ -107,3 +107,4 @@
   search.addEventListener('input', render);
   filter.addEventListener('change', render);
 })();
+
