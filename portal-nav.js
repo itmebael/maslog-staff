@@ -316,6 +316,10 @@
       .account-actions { display:flex; flex-wrap:wrap; gap:8px; }
       .account-password { border-top:1px solid #e1e8e3; padding-top:18px; margin-top:20px; }
       .account-password summary { cursor:pointer; font-weight:600; }
+      .account-password-field { position:relative; display:block; }
+      .account-dialog .account-password-field input { padding-right:50px; }
+      .account-dialog .account-password-toggle { position:absolute; right:2px; top:2px; bottom:2px; width:42px; padding:0; margin:0; display:grid; place-items:center; background:transparent; color:#526258; }
+      .account-password-toggle:focus-visible { outline:2px solid #12643b; outline-offset:-3px; }
       .account-footer { display:flex; justify-content:flex-end; border-top:1px solid #e1e8e3; padding-top:18px; margin-top:20px; }
       .account-dialog [role=status] { font-size:.85rem; overflow-wrap:anywhere; }
     `;
@@ -400,9 +404,34 @@
         finally { save.disabled = false; form.querySelector("[data-cancel-edit]").disabled = false; }
       });
       const passwordForm = dialog.querySelector("[data-password]");
+      const passwordToggles = [];
+      for (const input of passwordForm.querySelectorAll('input[type="password"]')) {
+        const wrapper = document.createElement("span");
+        wrapper.className = "account-password-field";
+        input.before(wrapper);
+        wrapper.appendChild(input);
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "account-password-toggle";
+        const fieldLabel = { currentPassword:"current password", newPassword:"new password", confirmPassword:"confirm new password" }[input.name];
+        function render() {
+          const visible = input.type === "text";
+          toggle.setAttribute("aria-label", `${visible ? "Hide" : "Show"} ${fieldLabel}`);
+          toggle.setAttribute("aria-pressed", String(visible));
+          toggle.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>' + (visible ? '' : '<path d="M3 3 21 21"/>') + '</svg>';
+        }
+        toggle.addEventListener("click", () => {
+          input.type = input.type === "password" ? "text" : "password";
+          render();
+        });
+        wrapper.appendChild(toggle);
+        render();
+        passwordToggles.push(() => { input.type = "password"; render(); });
+      }
+      passwordForm.addEventListener("reset", () => passwordToggles.forEach(reset => reset()));
       passwordForm.addEventListener("submit", async event => {
         event.preventDefault();
-        const submit = passwordForm.querySelector("button");
+        const submit = passwordForm.querySelector('button[type="submit"]');
         const message = passwordForm.querySelector('[role="status"]');
         submit.disabled = true;
         message.textContent = "";
@@ -426,7 +455,7 @@
         populate();
         fields.disabled = false;
         form.querySelector("[data-edit]").disabled = false;
-        passwordForm.querySelector("button").disabled = false;
+        passwordForm.querySelector('button[type="submit"]').disabled = false;
         form.querySelector('[role="status"]').textContent = "";
       } catch (error) { form.querySelector('[role="status"]').textContent = error.message; }
     });
@@ -552,3 +581,4 @@
     if (getSavedSession()?.role !== "staff") location.replace("index.html");
   });
 })();
+
