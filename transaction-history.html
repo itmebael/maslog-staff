@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Transaction History â€” Maslog Cold Spring</title>
+  <title>Transaction History &mdash; Maslog Cold Spring</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
@@ -150,14 +150,11 @@
             </table>
           </div>
           <div class="pagination">
-            <p class="info">Showing 6 of 184 transactions</p>
-            <div class="pages">
-              <button type="button" aria-label="Previous page">&lsaquo;</button>
-              <button type="button" class="active">1</button>
-              <button type="button">2</button>
-              <button type="button">3</button>
-              <button type="button" aria-label="Next page">&rsaquo;</button>
-            </div>
+            <p class="info" id="txPageInfo" role="status"></p>
+            <nav class="pages" aria-label="Transaction pages">
+              <button type="button" id="txPreviousPage" aria-label="Previous page" aria-controls="txHistoryBody" disabled>&lsaquo;</button>
+              <button type="button" id="txNextPage" aria-label="Next page" aria-controls="txHistoryBody" disabled>&rsaquo;</button>
+            </nav>
           </div>
         </section>
       </div>
@@ -199,6 +196,7 @@
     .btn-void-transaction { display: inline-flex; align-items: center; justify-content: center; width: 76px; min-height: 34px; border: 1px solid #dc2626; border-radius: 6px; padding: .35rem .65rem; color: #b91c1c; background: #fff; font: inherit; font-weight: 600; line-height: 1; cursor: pointer; white-space: nowrap; }
     .btn-void-transaction:hover { background: #fef2f2; }
     .btn-void-transaction:disabled { opacity: .55; cursor: wait; }
+    .pagination .pages button:disabled { opacity: .45; cursor: default; }
     #exportPreview tfoot, .table-wrap tfoot { background: #e8f8ef; font-weight: 700; }
     @media (max-width: 720px) {
       .tx-history-table { min-width: 860px; }
@@ -215,10 +213,14 @@
     const txQuery = document.getElementById("txQuery");
     const headerSearch = document.querySelector(".top-actions .search-group input[type='search']");
     const txType = document.getElementById("txType");
+    const txPageInfo = document.getElementById("txPageInfo");
+    const txPreviousPage = document.getElementById("txPreviousPage");
+    const txNextPage = document.getElementById("txNextPage");
+    const transactionsPerPage = 5;
     const session = MaslogConfig.getSession();
     const isStaffSession = session?.role === "staff";
     let adminTransactions = [];
-    let visibleTransactions = [];
+    let transactionPage = 0;
 
     function money(n) {
       return MaslogDB.formatMoney ? MaslogDB.formatMoney(n) : "PHP " + Number(n || 0).toLocaleString("en-PH");
@@ -309,19 +311,27 @@
 
     function renderTransactions() {
       const filtered = getFilteredTransactions();
-      visibleTransactions = filtered;
       updateTxStats(filtered);
+
+      const lastPage = Math.max(0, Math.ceil(filtered.length / transactionsPerPage) - 1);
+      transactionPage = Math.min(transactionPage, lastPage);
+      const start = transactionPage * transactionsPerPage;
+      const end = Math.min(start + transactionsPerPage, filtered.length);
+      txPreviousPage.disabled = transactionPage === 0;
+      txNextPage.disabled = transactionPage === lastPage;
+      txPageInfo.textContent = filtered.length
+        ? `Showing ${start + 1}\u2013${end} of ${filtered.length} transactions`
+        : "Showing 0 transactions";
 
       if (!filtered.length) {
         txBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#6b7280;padding:1.2rem;">No online or walk-in history found in the database</td></tr>';
-        document.querySelector(".pagination .info").textContent = "Showing 0 transactions";
         return;
       }
 
-      txBody.innerHTML = filtered.map((t) => {
+      txBody.innerHTML = filtered.slice(start, end).map((t) => {
         const receiptId = String(t.code || "");
         const shortReceiptId = receiptId.length > 16
-          ? `${receiptId.slice(0, 8)}â€¦${receiptId.slice(-5)}`
+          ? `${receiptId.slice(0, 8)}\u2026${receiptId.slice(-5)}`
           : receiptId;
         return `
         <tr data-date="${dateKey(historyDate(t))}">
@@ -333,11 +343,10 @@
           <td><span class="tag ${tagClass(t.source, t.status)}">${t.status || ""}</span></td>
           <td>${t.source === "Walk-in" && String(t.status).toLowerCase() === "completed" && (!isStaffSession || String(t.staffUserId) === String(session?.userId))
             ? `<button type="button" class="btn-void-transaction" data-id="${Number(t.id)}" data-code="${String(t.code || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">Void</button>`
-            : "â€”"}</td>
+            : "&mdash;"}</td>
         </tr>
       `;
       }).join("");
-      document.querySelector(".pagination .info").textContent = `Showing ${filtered.length} transaction${filtered.length !== 1 ? "s" : ""}`;
     }
 
     function excelCell(value) {
@@ -393,15 +402,28 @@
       URL.revokeObjectURL(url);
     }
 
+    function resetTransactionPage() {
+      transactionPage = 0;
+      renderTransactions();
+    }
+
+    txPreviousPage.addEventListener("click", () => {
+      transactionPage -= 1;
+      renderTransactions();
+    });
+    txNextPage.addEventListener("click", () => {
+      transactionPage += 1;
+      renderTransactions();
+    });
     txQuery.addEventListener("input", () => {
       if (headerSearch) headerSearch.value = txQuery.value;
-      renderTransactions();
+      resetTransactionPage();
     });
     headerSearch?.addEventListener("input", () => {
       txQuery.value = headerSearch.value;
-      renderTransactions();
+      resetTransactionPage();
     });
-    txType.addEventListener("change", renderTransactions);
+    txType.addEventListener("change", resetTransactionPage);
     txBody.addEventListener("click", async (event) => {
       const button = event.target.closest(".btn-void-transaction");
       if (!button) return;
@@ -424,7 +446,7 @@
         button.disabled = false;
       }
     });
-    document.querySelector("[data-date-range]")?.addEventListener("daterangechange", renderTransactions);
+    document.querySelector("[data-date-range]")?.addEventListener("daterangechange", resetTransactionPage);
     document.getElementById("exportExcel").addEventListener("click", showExportPreview);
     document.getElementById("closeExportPreview").addEventListener("click", () => exportPreview.close());
     document.getElementById("confirmExport").addEventListener("click", exportVisibleTransactions);
