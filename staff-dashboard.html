@@ -470,7 +470,8 @@
 
     .legend-row {
       display: flex;
-      gap: 1.25rem;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.25rem;
       margin-bottom: 0.75rem;
       font-size: 0.78rem;
       color: var(--text-muted);
@@ -488,41 +489,18 @@
       border-radius: 50%;
     }
 
-    .dot.green { background: var(--green-dark); }
-    .dot.blue { background: var(--blue); }
-    .dot.yellow { background: var(--yellow); }
+    .dot.green { background: #08734f; }
+    .dot.blue { background: #326bc7; }
+    .dot.yellow { background: #b27514; }
 
-    .occupancy-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 1rem;
-    }
+    .occupancy-summary { font-size: 1.35rem; font-weight: 700; }
 
-    .donut-box {
-      position: relative;
-      width: 180px;
-      height: 180px;
-    }
-
-    .donut-center {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      pointer-events: none;
-    }
-
-    .donut-center strong {
-      font-size: 1.6rem;
-      font-weight: 700;
-    }
-
-    .donut-center span {
-      font-size: 0.78rem;
-      color: var(--text-muted);
+    .occupancy-pie {
+      width: min(180px, 100%);
+      aspect-ratio: 1;
+      margin: 1rem auto;
+      border-radius: 50%;
+      background: #edf1f4;
     }
 
     .occ-legend {
@@ -557,9 +535,9 @@
       border-radius: 50%;
     }
 
-    .swatch.a { background: var(--green-dark); }
-    .swatch.b { background: var(--green); }
-    .swatch.c { background: #d5dce3; }
+    .occ-booked { background: #e5b600; }
+    .occ-available { background: #08734f; }
+    .occ-unavailable { background: #c6383d; }
 
     .tx-head {
       display: flex;
@@ -915,7 +893,7 @@
             <div class="card-head">
               <div>
                 <h3>Revenue Trends</h3>
-                <p>Income grouped by calendar week or month for the selected range.</p>
+                <p>Compare total revenue, entrance fees, and property rentals by week or month.</p>
               </div>
               <div class="toggle" role="group" aria-label="Chart period">
                 <button type="button" class="active" data-period="weekly">Weekly</button>
@@ -923,12 +901,12 @@
               </div>
             </div>
             <div class="legend-row">
-              <span><i class="dot green"></i> Total Revenue</span>
-              <span><i class="dot blue"></i> Entrance Fees</span>
-              <span><i class="dot yellow"></i> Property Rentals</span>
+              <span><i class="dot green"></i> Total Revenue <strong id="chartRevenueTotal"></strong></span>
+              <span><i class="dot blue"></i> Entrance Fees <strong id="chartEntranceTotal"></strong></span>
+              <span><i class="dot yellow"></i> Property Rentals <strong id="chartPropertyTotal"></strong></span>
             </div>
             <div class="chart-wrap">
-              <canvas id="revenueChart"></canvas>
+              <canvas id="revenueChart" role="img" aria-label="Revenue by period"></canvas>
             </div>
           </article>
 
@@ -936,29 +914,24 @@
             <div class="card-head">
               <div>
                 <h3>Online Property Bookings</h3>
-                <p>Today, resort-wide. Confirmed online bookings only; excludes walk-in occupancy.</p>
+                <p>Today at the resort. Unavailable includes walk-ins, pending holds, and disabled properties.</p>
               </div>
             </div>
-            <div class="occupancy-wrap">
-              <div class="donut-box">
-                <canvas id="occupancyChart"></canvas>
-                <div class="donut-center">
-                  <strong id="occupancyPercent">?</strong>
-                  <span>Booked</span>
-                </div>
-              </div>
+            <div>
+              <p class="occupancy-summary" id="occupancySummary" role="status">Loading property bookings…</p>
+              <div class="occupancy-pie" id="occupancyPie" aria-hidden="true"></div>
               <ul class="occ-legend">
                 <li>
-                  <span class="left"><i class="swatch a"></i> Booked</span>
-                  <span class="pct" id="occBooked">?</span>
+                  <span class="left"><i class="swatch occ-booked"></i> Booked online</span>
+                  <span class="pct" id="occBooked">—</span>
                 </li>
                 <li>
-                  <span class="left"><i class="swatch b"></i> Available</span>
-                  <span class="pct" id="occAvailable">?</span>
+                  <span class="left"><i class="swatch occ-available"></i> Available</span>
+                  <span class="pct" id="occAvailable">—</span>
                 </li>
                 <li>
-                  <span class="left"><i class="swatch c"></i> Unavailable</span>
-                  <span class="pct" id="occUnavailable">?</span>
+                  <span class="left"><i class="swatch occ-unavailable"></i> Otherwise unavailable</span>
+                  <span class="pct" id="occUnavailable">—</span>
                 </li>
               </ul>
             </div>
@@ -996,82 +969,42 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=10"></script>
-  <script src="maslog-db.js?v=11"></script>
+  <script src="maslog-db.js?v=12"></script>
   <script>
-    const weeklyLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    const weeklyRevenue = [0, 0, 0, 0, 0, 0, 0];
-    const weeklyEntrance = [0, 0, 0, 0, 0, 0, 0];
-    const weeklyProperties = [0, 0, 0, 0, 0, 0, 0];
-    const monthFormatter = new Intl.DateTimeFormat("en-US", { month: "short" });
-    const monthlyLabels = Array.from({ length: 6 }, (_, i) => {
-      const now = new Date();
-      return monthFormatter.format(new Date(now.getFullYear(), now.getMonth() - 5 + i, 1));
-    });
-    const monthlyRevenue = [0, 0, 0, 0, 0, 0];
-    const monthlyEntrance = [0, 0, 0, 0, 0, 0];
-    const monthlyProperties = [0, 0, 0, 0, 0, 0];
-
+    const revenueCurrency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", minimumFractionDigits: 0 });
     const revenueChart = new Chart(document.getElementById("revenueChart"), {
-      type: "line",
+      type: "bar",
       data: {
-        labels: weeklyLabels,
+        labels: [],
         datasets: [
-          {
-            label: "Total Revenue",
-            data: weeklyRevenue,
-            borderColor: "#27ae60",
-            backgroundColor: "rgba(39, 174, 96, 0.12)",
-            fill: true,
-            tension: 0.4,
-            borderWidth: 2.5,
-            pointRadius: 4,
-            pointBackgroundColor: "#27ae60",
-          },
-          {
-            label: "Entrance Fees",
-            data: weeklyEntrance,
-            borderColor: "#3498db",
-            backgroundColor: "transparent",
-            fill: false,
-            tension: 0.4,
-            borderWidth: 2.5,
-            pointRadius: 4,
-            pointBackgroundColor: "#3498db",
-          },
-          {
-            label: "Property Rentals",
-            data: weeklyProperties,
-            borderColor: "#f1c40f",
-            backgroundColor: "transparent",
-            fill: false,
-            tension: 0.4,
-            borderWidth: 2.5,
-            pointRadius: 4,
-            pointBackgroundColor: "#f1c40f",
-          },
+          { label: "Total Revenue", data: [], backgroundColor: "#08734f" },
+          { label: "Entrance Fees", data: [], backgroundColor: "#326bc7" },
+          { label: "Property Rentals", data: [], backgroundColor: "#b27514" },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        datasets: { bar: { maxBarThickness: 40, borderRadius: 4 } },
+        interaction: { mode: "index", intersect: false },
         plugins: {
           legend: { display: false },
           tooltip: {
-            callbacks: { label: (ctx) => " ₱" + ctx.parsed.y.toLocaleString() },
+            callbacks: { label: (ctx) => ctx.dataset.label + " " + revenueCurrency.format(ctx.parsed.y) },
           },
         },
         scales: {
           x: {
             grid: { display: false },
-            ticks: { color: "#95a5a6", font: { family: "Outfit", size: 12 } },
+            ticks: { color: "#536478", font: { family: "Outfit", size: 12 }, maxRotation: 0 },
           },
           y: {
             beginAtZero: true,
             grid: { color: "#eef1f4" },
             ticks: {
-              color: "#95a5a6",
+              color: "#536478",
               font: { family: "Outfit", size: 12 },
-              callback: (v) => "₱" + (v / 1000) + "k",
+              callback: (value) => revenueCurrency.format(value),
             },
           },
         },
@@ -1084,25 +1017,6 @@
         btn.classList.add("active");
         updateRevenueChart(dashboardTransactions.filter(isInActiveRange));
       });
-    });
-
-    const occupancyChart = new Chart(document.getElementById("occupancyChart"), {
-      type: "doughnut",
-      data: {
-        labels: ["Booked", "Available", "Unavailable"],
-        datasets: [{
-          data: [0, 0, 0],
-          backgroundColor: ["#27ae60", "#2ecc71", "#d5dce3"],
-          borderWidth: 0,
-          hoverOffset: 4,
-        }],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: "72%",
-        plugins: { legend: { display: false } },
-      },
     });
 
     const headerSearch = document.querySelector(".top-actions .search-group input[type='search']");
@@ -1253,6 +1167,10 @@
       revenueChart.data.datasets[0].data = revenue;
       revenueChart.data.datasets[1].data = entrance;
       revenueChart.data.datasets[2].data = property;
+      ["chartRevenueTotal", "chartEntranceTotal", "chartPropertyTotal"].forEach((id, index) => {
+        const total = revenueChart.data.datasets[index].data.reduce((sum, value) => sum + value, 0);
+        setText(id, revenueCurrency.format(total));
+      });
       revenueChart.update();
     }
 
@@ -1294,20 +1212,27 @@
     }
 
     async function refreshOccupancy() {
+      let counts;
       try {
-        const counts = await MaslogDB.getTodayPropertyBookings(dateKey(new Date()));
-        const values = [counts.booked, counts.available, counts.unavailable];
-        const total = values.reduce((sum, value) => sum + value, 0);
-        setText("occupancyPercent", total ? `${Math.round(counts.booked / total * 100)}%` : "N/A");
-        ["occBooked", "occAvailable", "occUnavailable"].forEach((id, i) => setText(id, String(values[i])));
-        occupancyChart.data.datasets[0].data = values;
-        occupancyChart.update();
+        const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+        counts = await MaslogDB.getTodayPropertyBookings(day);
       } catch {
-        setText("occupancyPercent", "Unavailable");
-        ["occBooked", "occAvailable", "occUnavailable"].forEach((id) => setText(id, "?"));
-        occupancyChart.data.datasets[0].data = [0, 0, 0];
-        occupancyChart.update();
+        counts = null;
       }
+
+      const values = counts ? [counts.booked, counts.available, counts.unavailable] : [];
+      const total = values.reduce((sum, value) => sum + value, 0);
+      setText("occupancySummary", total ? `${counts.booked} of ${total} properties booked online`
+        : counts ? "No properties listed" : "Property bookings could not load");
+      ["occBooked", "occAvailable", "occUnavailable"].forEach((id, index) => {
+        setText(id, values[index] ?? "—");
+      });
+      const pie = document.getElementById("occupancyPie");
+      const bookedEnd = total ? counts.booked / total * 100 : 0;
+      const availableEnd = total ? (counts.booked + counts.available) / total * 100 : 0;
+      pie.style.backgroundImage = total
+        ? `conic-gradient(#e5b600 0 ${bookedEnd}%, #08734f ${bookedEnd}% ${availableEnd}%, #c6383d ${availableEnd}% 100%)`
+        : "";
     }
 
     async function loadDashboardTransactions() {

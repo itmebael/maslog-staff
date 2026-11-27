@@ -1611,16 +1611,20 @@
   };
 
   db.getTodayPropertyBookings = async function (day) {
-    const [{ data: properties, error: propertyError }, { data: bookings, error: bookingError }] = await Promise.all([
+    const [{ data: properties, error: propertyError }, { data: bookings, error: bookingError }, reservations] = await Promise.all([
       sb().from("staff_properties").select("id, is_available"),
-      sb().from("bookings").select("property_id").eq("booking_date", day).in("booking_status", ["confirmed", "completed"]),
+      sb().from("bookings").select("property_id").eq("booking_date", day).eq("property_released", false).in("booking_status", ["confirmed", "completed"]),
+      db.listResourceAvailability(day),
     ]);
     if (propertyError) throw propertyError;
     if (bookingError) throw bookingError;
     const bookedIds = new Set((bookings || []).map((row) => String(row.property_id)));
+    const reservedKeys = new Set(reservations.map((reservation) => reservation.key));
     const counts = { booked: 0, available: 0, unavailable: 0 };
     (properties || []).forEach((row) => {
-      counts[bookedIds.has(String(row.id)) ? "booked" : row.is_available ? "available" : "unavailable"]++;
+      if (bookedIds.has(String(row.id))) counts.booked++;
+      else if (row.is_available && !reservedKeys.has(`property:${row.id}`)) counts.available++;
+      else counts.unavailable++;
     });
     return counts;
   };
