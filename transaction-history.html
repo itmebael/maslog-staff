@@ -151,7 +151,7 @@
           </div>
           <div class="pagination">
             <p class="info" id="txPageInfo" role="status"></p>
-            <nav class="pages" aria-label="Transaction pages">
+            <nav class="pages" id="txPageControls" aria-label="Transaction pages" hidden>
               <button type="button" id="txPreviousPage" aria-label="Previous page" aria-controls="txHistoryBody" disabled>&lsaquo;</button>
               <button type="button" id="txNextPage" aria-label="Next page" aria-controls="txHistoryBody" disabled>&rsaquo;</button>
             </nav>
@@ -197,6 +197,7 @@
     .btn-void-transaction:hover { background: #fef2f2; }
     .btn-void-transaction:disabled { opacity: .55; cursor: wait; }
     .pagination .pages button:disabled { opacity: .45; cursor: default; }
+    #txPageControls[hidden] { display: none; }
     #exportPreview tfoot, .table-wrap tfoot { background: #e8f8ef; font-weight: 700; }
     @media (max-width: 720px) {
       .tx-history-table { min-width: 860px; }
@@ -214,6 +215,7 @@
     const headerSearch = document.querySelector(".top-actions .search-group input[type='search']");
     const txType = document.getElementById("txType");
     const txPageInfo = document.getElementById("txPageInfo");
+    const txPageControls = document.getElementById("txPageControls");
     const txPreviousPage = document.getElementById("txPreviousPage");
     const txNextPage = document.getElementById("txNextPage");
     const transactionsPerPage = 5;
@@ -317,6 +319,7 @@
       transactionPage = Math.min(transactionPage, lastPage);
       const start = transactionPage * transactionsPerPage;
       const end = Math.min(start + transactionsPerPage, filtered.length);
+      txPageControls.hidden = lastPage === 0;
       txPreviousPage.disabled = transactionPage === 0;
       txNextPage.disabled = transactionPage === lastPage;
       txPageInfo.textContent = filtered.length

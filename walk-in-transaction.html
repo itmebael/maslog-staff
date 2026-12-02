@@ -801,7 +801,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=10"></script>
-  <script src="maslog-db.js?v=11"></script>
+  <script src="maslog-db.js?v=12"></script>
   <script>
     const catalogTabs = Array.from(document.querySelectorAll('.catalog-tabs [role="tab"]'));
     function selectCatalogTab(tab, focus = false) {
@@ -1207,10 +1207,16 @@
       } catch (err) {
         document.getElementById("receiptCopyStatus").textContent = "Preview · not saved";
         alert(err.message || "Could not save the walk-in transaction.");
+        if (err.code === "VISITOR_LIMIT_EXCEEDED") {
+          currentReceiptData = null;
+          document.getElementById("orderTrx").textContent = "No receipt generated";
+          return;
+        }
+      } finally {
+        receiptBtn.disabled = false;
+        receiptBtn.lastChild.textContent = " Generate Supplementary Receipt";
       }
       openReceiptPopup();
-      receiptBtn.disabled = false;
-      receiptBtn.lastChild.textContent = " Generate Supplementary Receipt";
     }
 
     document.getElementById("receiptBtn").addEventListener("click", renderSideReceipt);

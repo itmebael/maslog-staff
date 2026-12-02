@@ -8,7 +8,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="staff.css?v=7" />
-  <link rel="stylesheet" href="staff-extra.css?v=5" />
+  <link rel="stylesheet" href="staff-extra.css?v=6" />
+  <script src="table-pagination.js" defer></script>
   <link rel="stylesheet" href="date-range.css?v=2" />
   <script src="portal-nav.js?v=7" defer></script>
   <script src="staff-logout.js?v=2" defer></script>
@@ -270,7 +271,7 @@
                   <th>Amount Paid</th>
                 </tr>
               </thead>
-              <tbody id="bookingBody"></tbody>
+              <tbody id="bookingBody" data-paginate-rows></tbody>
             </table>
           </div>
         </section>

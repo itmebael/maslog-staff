@@ -588,3 +588,32 @@ img, video, canvas { max-width: 100%; }
   .dashboard-page .stats > .stat:first-child .value,
   .stats-row > .stat-card:first-child .value { font-size: clamp(1.75rem, 7vw, 2.25rem); }
 }
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 0.85rem;
+}
+
+.table-pagination[hidden],
+tbody[data-paginate-rows] > tr[hidden] {
+  display: none !important;
+}
+
+.table-pagination button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #dde3ea;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text, #123327);
+  font: inherit;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.table-pagination button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

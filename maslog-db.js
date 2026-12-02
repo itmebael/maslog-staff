@@ -1631,7 +1631,13 @@
 
   db.createWalkInTransaction = async function ({ code, items, paymentMethod, subtotal, tax, discount, total, guestName = "Walk-in Guest", qrPayload = "", serviceDate }) {
     serviceDate = serviceDate || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
-    await db.assertVisitorCapacity(serviceDate, (items || []).filter(item => item.type === "fee").reduce((sum, item) => sum + Number(item.qty || 0), 0));
+    const guestCount = (items || []).filter(item => item.type === "fee").reduce((sum, item) => sum + Number(item.qty || 0), 0);
+    const capacity = await db.getVisitorCapacity(serviceDate);
+    if (guestCount > Number(capacity.remaining)) {
+      throw Object.assign(new Error(
+        `The number of guests exceeds the daily visitor limit for ${serviceDate}. Guests requested: ${guestCount}. Spaces remaining: ${capacity.remaining}. Reduce the guest count or choose another date.`
+      ), { code: "VISITOR_LIMIT_EXCEEDED" });
+    }
     const cashierId = Number(MaslogConfig.getSession()?.userId);
     if (!cashierId) throw new Error("Please sign in before saving a walk-in transaction.");
     for (const item of items || []) {
@@ -1643,6 +1649,11 @@
       subtotal: Number(subtotal || 0), tax: Number(tax || 0), discount: Number(discount || 0), total: Number(total || 0), qrPayload,
       serviceDate: serviceDate || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()),
     } });
+    if (error?.code === "P0001" && /cannot accommodate your group/i.test(error.message)) {
+      throw Object.assign(new Error(
+        `Availability changed for ${serviceDate}. The daily visitor limit can no longer accommodate ${guestCount} guests. Reduce the guest count or choose another date.`
+      ), { code: "VISITOR_LIMIT_EXCEEDED" });
+    }
     if (error) throw new Error(error.code === "23P01" ? "A selected property was just booked. Refresh availability and choose another property." : error.message);
     return data;
   };
