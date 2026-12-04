@@ -1684,9 +1684,11 @@
           bookedAt: b.createdAt,
           date: b.checkedInAt || b.reviewedAt || b.createdAt,
           type: b.propertyName,
-          status: ["cancelled", "rejected", "no_show"].includes(b.status) ? b.status
-            : b.paymentStatus === "refunded" ? "refunded"
-            : b.checkedInAt && ["confirmed", "completed", "approved"].includes(b.status) ? "completed" : "awaiting_check_in",
+          status: ["cancelled", "rejected", "no_show"].includes(String(b.status).toLowerCase()) ? b.status
+            : String(b.paymentStatus).toLowerCase() === "refunded" ? "refunded"
+            : ["confirmed", "completed", "approved"].includes(String(b.status).toLowerCase())
+              ? (b.checkedInAt ? "completed" : b.status)
+              : "awaiting_check_in",
           paymentStatus: b.paymentStatus,
           amountPaid: b.amountPaid,
           total,
