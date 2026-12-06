@@ -1,7 +1,7 @@
-<!doctype html><html><head><meta charset="utf-8"></head><body><aside class="sidebar"><nav class="nav"></nav></aside><main><a href="cancellations.html">Bookings</a><input id="cancellationSearch"><select id="cancellationStatus"><option value="all">All</option><option value="requested">Requested</option></select><p id="cancellationSummary"></p><p id="cancellationListError"></p><table><tbody id="cancellationRows"></tbody></table><div id="refundInbox"></div></main><pre id="result">RUNNING</pre><script>
+<!doctype html><html><head><meta charset="utf-8"></head><body><aside class="sidebar"><nav class="nav"></nav></aside><main><a href="cancellations.html">Bookings</a><input id="cancellationSearch"><select id="cancellationStatus"><option value="all">All</option><option value="requested">Requested</option></select><p id="cancellationSummary"></p><p id="cancellationListError"></p><table><tbody id="cancellationRows"></tbody></table><dialog><form method="dialog"><button>Close</button></form><div id="refundInbox"></div></dialog></main><pre id="result">RUNNING</pre><script>
 const calls=[];
 localStorage.setItem('maslog_session_v2',JSON.stringify({userId:2,role:'staff',email:'staff@example.test'}));
-window.MaslogDB={countPendingBookings:async()=>0,listBookingNotifications:async()=>[],listAdminBookings:async()=>[{id:10,code:'BOOK-10',customer:'Customer',date:'2026-10-20',status:window.confirmed?'cancelled':'confirmed'},{id:11,code:'OLD-CANCEL',customer:'Previous customer',date:'2026-10-01',status:'cancelled',cancellationReason:'Old cancellation'}]};
+window.MaslogDB={countPendingBookings:async()=>0,listBookingNotifications:async()=>[],listCancelledBookings:async()=>[{id:10,code:'BOOK-10',customer:'Customer',date:'2026-10-20',status:window.confirmed?'cancelled':'confirmed'},{id:11,code:'OLD-CANCEL',customer:'Previous customer',date:'2026-10-01',status:'cancelled',cancellationReason:'Old cancellation'}]};
 window.MaslogConfig={getSession:()=>({userId:2,role:'staff',email:'staff@example.test'}),getClient:()=>({
  auth:{getUser:async()=>({data:{user:{id:'auth-staff',email:'staff@example.test'}}})},
  from:table=>({select(){return this},in(){return this},order:async()=>({data:table==='cancellation_requests'?[{id:1,booking_id:10,reason:'Cannot travel',bookings:{booking_code:'BOOK-10'},confirmed_at:window.confirmed?'2026-10-19':null}]:window.confirmed?[{id:1,request_id:1,sender_id:3,body:'Customer refund request <script>',attachment_path:'private/path',attachment_name:'ID.pdf',created_at:'2026-10-19',is_read:false}]:[]})}),
@@ -22,14 +22,15 @@ setTimeout(async()=>{try {
  if(document.querySelectorAll('#cancellationRows tr').length!==1)throw Error('Requested filter failed');
  document.getElementById('cancellationStatus').value='all';document.getElementById('cancellationStatus').dispatchEvent(new Event('change'));
  if(box.querySelector('[data-verification],[data-send-code],[data-verify-code]'))throw Error('Unexpected email verification controls');
- if(!box.hidden)throw Error('Redundant conversation panel visible before selection');
+ const drawer=box.closest('dialog');
+ if(drawer.open || !box.hidden)throw Error('Conversation drawer visible before selection');
  if(!box.querySelector('select').closest('label').hidden)throw Error('Redundant booking selector visible');
  const buttons=document.querySelectorAll('#cancellationRows button');
  if(buttons.length!==2 || [...buttons].some(b=>b.textContent!=='Confirm cancellation'))throw Error('Visible confirmation missing on pending or older cancelled booking');
  buttons[0].click();
  await new Promise(r=>setTimeout(r,120));
  if(!calls.includes('start_booking_refund'))throw Error('Start/refund confirmation RPC missing');
- if(box.hidden)throw Error('Conversation did not open after confirmation');
+ if(!drawer.open || box.hidden)throw Error('Conversation drawer did not open after confirmation');
  if(!box.querySelector('[data-confirm]').hidden)throw Error('Duplicate confirmation still visible');
  if(document.querySelector('#cancellationRows button').textContent!=='Open conversation')throw Error('Confirmed action did not switch to Open conversation');
  if(box.querySelector('form').hidden)throw Error('Reply form unavailable');
@@ -37,6 +38,10 @@ setTimeout(async()=>{try {
  if(!box.querySelector('.refund-message').textContent.includes('Customer refund request <script>'))throw Error('Customer text missing');
  if(box.querySelector('.refund-message script'))throw Error('Message was not escaped');
  if(!box.querySelector('.refund-message button').textContent.includes('ID.pdf'))throw Error('Attachment missing');
+ drawer.close();
+ await new Promise(r=>setTimeout(r,60));
+ document.querySelector('#cancellationRows button').click();
+ if(!drawer.open || box.hidden)throw Error('Open conversation did not reopen the drawer');
  document.getElementById('result').textContent='PASS: dedicated screen, all cancellations, requested filter, pending indicator, confirmation, messages, attachments, read acknowledgement';
  }catch(e){document.getElementById('result').textContent='FAIL: '+e.message}},300);
 </script></body></html>

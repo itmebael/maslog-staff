@@ -1,5 +1,5 @@
 /**
- * Date range filter dropdown: Day | Week | Month | Custom
+ * Date range filter dropdown: Day | Week | Month | All Time | Custom
  * Usage: [data-date-range] with select[data-preset-select]
  */
 (function () {
@@ -43,6 +43,7 @@
   }
 
   function rangeFor(preset, fromEl, toEl) {
+    if (preset === "all") return { from: null, to: null, label: "All Time" };
     const now = new Date();
     if (preset === "day") {
       return { from: startOfDay(now), to: endOfDay(now), label: "Today · " + fmt(now) };
@@ -86,7 +87,7 @@
     let visible = 0;
     rows.forEach((row) => {
       const d = parseInputDate(row.dataset.date);
-      const show = d && d >= from && d <= to;
+      const show = (!from && !to) || (d && d >= from && d <= to);
       row.style.display = show ? "" : "none";
       if (show) visible += 1;
     });
@@ -156,8 +157,8 @@
 
       const range = rangeFor(preset, fromEl, toEl);
       if (labelEl) labelEl.textContent = range.label;
-      root.dataset.from = toInputDate(range.from);
-      root.dataset.to = toInputDate(range.to);
+      root.dataset.from = range.from ? toInputDate(range.from) : "";
+      root.dataset.to = range.to ? toInputDate(range.to) : "";
       root.dataset.preset = preset;
 
       filterRows(root, range.from, range.to);

@@ -1306,6 +1306,37 @@
     }
   };
 
+  function bookingCancellationReason(booking) {
+    const notes = String(booking.notes || "");
+    const lastEntry = [...notes.matchAll(/\[(?:cancelled|rejected|no_show) by staff [^\]]+\]\s*/g)].pop();
+    return booking.cancellation_reason || booking.cancel_reason || booking.reject_reason ||
+      (lastEntry ? notes.slice(lastEntry.index + lastEntry[0].length).trim() : "");
+  }
+
+  db.listCancelledBookings = async function ({ signal } = {}) {
+    const bookings = [];
+    const pageSize = 100;
+    for (let offset = 0; ; offset += pageSize) {
+      const query = sb().from("bookings")
+        .select("id, booking_code, booking_date, notes, client:users!bookings_client_user_id_fkey(full_name)")
+        .eq("booking_status", "cancelled")
+        .order("id", { ascending: false })
+        .range(offset, offset + pageSize - 1);
+      const { data, error } = await (signal ? query.abortSignal(signal) : query);
+      if (error) throw error;
+      const page = data || [];
+      bookings.push(...page.map((booking) => ({
+        id: booking.id,
+        code: booking.booking_code,
+        customer: booking.client?.full_name || "Client",
+        date: booking.booking_date,
+        status: "cancelled",
+        cancellationReason: bookingCancellationReason(booking),
+      })));
+      if (page.length < pageSize) return bookings;
+    }
+  };
+
   db.listAdminBookings = async function () {
     const { data, error } = await sb()
       .from("bookings")
@@ -1330,10 +1361,6 @@
         .sort((a, b) => String(a.verified_at).localeCompare(String(b.verified_at)))[0];
       const paymentStatus = b.payment_status || "pending";
       const bookingStatus = b.booking_status || "pending";
-      const cancellationEntries = [...String(b.notes || "").matchAll(/\[(?:cancelled|rejected|no_show) by staff [^\]]+\]\s*/g)];
-      const lastCancellation = cancellationEntries[cancellationEntries.length - 1];
-      const cancellationReason = b.cancellation_reason || b.cancel_reason || b.reject_reason ||
-        (lastCancellation ? String(b.notes).slice(lastCancellation.index + lastCancellation[0].length).trim() : "");
       const totalAmount = Number(b.total_amount || 0);
       const savedAmountPaid = b.amount_paid == null ? null : Number(b.amount_paid);
       const amountPaid = savedAmountPaid != null && savedAmountPaid > 0 ? savedAmountPaid
@@ -1359,7 +1386,7 @@
         seniors: Number(b.seniors || 0),
         guests: Number(b.adults || 0) + Number(b.children || 0) + Number(b.seniors || 0),
         status: bookingStatus,
-        cancellationReason,
+        cancellationReason: bookingCancellationReason(b),
         paymentStatus,
         payment: b.payment_method || "cash",
         total: totalAmount,
@@ -1629,6 +1656,33 @@
     return counts;
   };
 
+  db.getPropertyBookingsForRange = async function ({ from, to }) {
+    const { data: properties, error: propertyError } = await sb()
+      .from("staff_properties").select("id, is_available");
+    if (propertyError) throw propertyError;
+
+    const bookedIds = new Set();
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      let query = sb().from("bookings").select("property_id")
+        .not("property_id", "is", null).in("booking_status", ["confirmed", "completed"]);
+      if (from) query = query.gte("booking_date", from);
+      if (to) query = query.lte("booking_date", to);
+      const { data, error } = await query.order("id").range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      for (const row of data || []) bookedIds.add(String(row.property_id));
+      if (!data || data.length < pageSize) break;
+    }
+
+    const counts = { booked: 0, available: 0, unavailable: 0 };
+    for (const property of properties || []) {
+      if (bookedIds.has(String(property.id))) counts.booked++;
+      else if (property.is_available) counts.available++;
+      else counts.unavailable++;
+    }
+    return counts;
+  };
+
   db.createWalkInTransaction = async function ({ code, items, paymentMethod, subtotal, tax, discount, total, guestName = "Walk-in Guest", qrPayload = "", serviceDate }) {
     serviceDate = serviceDate || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
     const guestCount = (items || []).filter(item => item.type === "fee").reduce((sum, item) => sum + Number(item.qty || 0), 0);
@@ -1834,7 +1888,7 @@
 (function () {
   function loadRefundSupport() {
     const script = document.createElement('script');
-    script.src = 'refund-support.js?v=10';
+    script.src = 'refund-support.js?v=12';
     document.body.append(script);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadRefundSupport);

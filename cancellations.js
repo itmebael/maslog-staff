@@ -8,6 +8,8 @@
   headerSearchForm?.addEventListener('submit', event => { event.preventDefault(); search.value = headerSearch.value; render(); });
   search.addEventListener('input', () => { if (headerSearch) headerSearch.value = search.value; });
   const filter = document.getElementById('cancellationStatus');
+  const summary = document.getElementById('cancellationSummary');
+  const listError = document.getElementById('cancellationListError');
   let rows = [], generation = 0, requests = [], loading = false;
   const notified = new Set();
   function render() {
@@ -31,9 +33,9 @@
       actions.dataset.label = 'Action';
       if (item.requestId && item.state !== 'requested') {
         const open = document.createElement('button');open.type = 'button';open.textContent = 'Open conversation';
+        open.setAttribute('aria-haspopup', 'dialog');
         open.addEventListener('click', () => {
           window.dispatchEvent(new CustomEvent('maslog:refund-select', { detail: { requestId: item.requestId } }));
-          document.getElementById('refundInbox').scrollIntoView({ behavior: 'smooth', block: 'start' });
         });actions.append(open);
       } else {
         const confirm = document.createElement('button');confirm.type = 'button';confirm.textContent = 'Confirm cancellation';
@@ -77,8 +79,19 @@
   async function loadBookings() {
     const current = ++generation;
     loading = true;
+    const controller = new AbortController();
+    let timeout;
     try {
-      const bookings = await MaslogDB.listAdminBookings();
+      const deadline = new Promise((resolve, reject) => {
+        timeout = setTimeout(() => {
+          reject(new Error('The booking request timed out. It will retry automatically.'));
+          controller.abort();
+        }, 12000);
+      });
+      const bookings = await Promise.race([
+        deadline,
+        MaslogDB.listCancelledBookings({ signal: controller.signal }),
+      ]);
       if (current !== generation) return;
       const byBooking = new Map(requests.map(r => [String(r.booking_id), r]));
       const included = new Set();
@@ -89,13 +102,17 @@
           state: request && !request.confirmed_at ? 'requested' : 'cancelled', requestId: request?.id };
       });
       for (const r of requests.filter(r => !included.has(String(r.id)))) rows.push({ bookingId: r.booking_id, code: r.bookings?.booking_code || String(r.booking_id), customer: '', date: '', reason: r.reason, state: r.confirmed_at ? 'cancelled' : 'requested', requestId: r.id });
-      document.getElementById('cancellationListError').textContent = '';
+      listError.textContent = '';
       render();
     } catch (error) {
-      document.getElementById('cancellationSummary').textContent = 'Cancelled bookings could not be loaded.';
-      document.getElementById('cancellationListError').textContent = error.message || 'Could not load cancelled bookings. Please refresh.';
-      if (!rows.length) { body.replaceChildren();const cell = body.insertRow().insertCell();cell.colSpan = 6;cell.textContent = 'Unable to fetch bookings. Please refresh to retry.'; }
-    } finally { if (current === generation) loading = false; }
+      if (current !== generation) return;
+      summary.textContent = rows.length ? 'Showing the last loaded cancellations.' : 'Cancelled bookings could not be loaded.';
+      listError.textContent = error?.message || 'Could not load cancelled bookings. Please refresh.';
+      if (!rows.length) { body.replaceChildren();const cell = body.insertRow().insertCell();cell.colSpan = 6;cell.textContent = 'Unable to fetch bookings.'; }
+    } finally {
+      clearTimeout(timeout);
+      if (current === generation) loading = false;
+    }
   }
   window.addEventListener('maslog:refund-data', event => { requests = event.detail.requests || [];loadBookings(); });
   window.addEventListener('maslog:booking-status-changed', loadBookings);
@@ -107,4 +124,3 @@
   search.addEventListener('input', render);
   filter.addEventListener('change', render);
 })();
-

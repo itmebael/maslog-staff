@@ -12,7 +12,7 @@
   <script src="table-pagination.js" defer></script>
   <script src="portal-nav.js?v=7" defer></script>
   <script src="staff-logout.js?v=2" defer></script>
-  <script src="cancellations.js?v=8" defer></script>
+  <script src="cancellations.js?v=11" defer></script>
   <style>
 
 
@@ -28,7 +28,36 @@
     .cancellation-table td { overflow-wrap:anywhere;max-width:280px; }
     .cancellation-table button { padding:8px 12px;border:0;border-radius:8px;background:#166534;color:white;cursor:pointer; }
     #cancellationListError { color:#b91c1c; }
-    #refundInbox { scroll-margin-top:20px; }
+    .refund-drawer {
+      position: fixed;
+      inset: 0 0 0 auto;
+      margin: 0;
+      box-sizing: border-box;
+      width: min(100%, 32rem);
+      max-width: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
+      border: 0;
+      padding: 1rem;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: #fff;
+      box-shadow: -10px 0 32px #183c2a26;
+    }
+    .refund-drawer::backdrop { background: #10291f66; }
+    .refund-drawer[open] { animation: refund-drawer-enter 180ms ease-out; }
+    .refund-drawer-close { display: flex; justify-content: flex-end; margin-bottom: .5rem; }
+    .refund-drawer-close button {
+      padding: .5rem .8rem;
+      font: inherit;
+      cursor: pointer;
+      color: #174634;
+      background: #f1f7f3;
+      border: 1px solid #c5dbcd;
+      border-radius: .5rem;
+    }
+    @keyframes refund-drawer-enter { from { transform: translateX(100%); } }
+    @media (prefers-reduced-motion: reduce) { .refund-drawer[open] { animation: none; } }
   </style>
   <link rel="stylesheet" href="staff-layout.css?v=6" />
   <style>
@@ -102,12 +131,15 @@
           <div class="cancellation-table"><table><thead><tr><th>Booking</th><th>Customer</th><th>Visit date</th><th>Cancellation reason</th><th>Status</th><th>Action</th></tr></thead><tbody id="cancellationRows" data-paginate-rows></tbody></table></div>
           <p id="cancellationListError" role="alert"></p>
         </section>
-        <div id="refundInbox"></div>
       </div>
     </main>
   </div>
+  <dialog class="refund-drawer" aria-label="Refund conversation">
+    <form class="refund-drawer-close" method="dialog"><button autofocus>Close</button></form>
+    <div id="refundInbox"></div>
+  </dialog>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=10"></script>
-  <script src="maslog-db.js?v=12"></script>
+  <script src="maslog-db.js?v=16"></script>
 </body>
 </html>

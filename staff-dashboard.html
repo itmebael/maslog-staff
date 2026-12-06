@@ -497,9 +497,10 @@
 
     .occupancy-pie {
       width: min(180px, 100%);
-      aspect-ratio: 1;
+      aspect-ratio: 2 / 1;
       margin: 1rem auto;
-      border-radius: 50%;
+      border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+      border-bottom: 2px solid #526475;
       background: #edf1f4;
     }
 
@@ -751,7 +752,7 @@
   <script>localStorage.setItem("portal", "staff");</script>
   <script src="portal-nav.js?v=7" defer></script>
   <script src="staff-logout.js?v=2" defer></script>
-  <script src="date-range.js?v=2" defer></script>
+  <script src="date-range.js?v=3" defer></script>
   <link rel="stylesheet" href="staff-layout.css?v=6" />
   <script src="input-capitalization.js?v=2" defer></script>
 </head>
@@ -824,6 +825,7 @@
                 <option value="day">Day</option>
                 <option value="week">Week</option>
                 <option value="month">Month</option>
+                <option value="all">All Time</option>
                 <option value="custom">Custom</option>
               </select>
               <div class="date-range-custom">
@@ -915,7 +917,7 @@
             <div class="card-head">
               <div>
                 <h3>Online Property Bookings</h3>
-                <p>Today at the resort. Unavailable includes walk-ins, pending holds, and disabled properties.</p>
+                <p id="occupancyDescription">Today at the resort. Unavailable includes walk-ins, pending holds, and disabled properties.</p>
               </div>
             </div>
             <div>
@@ -927,11 +929,11 @@
                   <span class="pct" id="occBooked">—</span>
                 </li>
                 <li>
-                  <span class="left"><i class="swatch occ-available"></i> Available</span>
+                  <span class="left"><i class="swatch occ-available"></i> <span id="occAvailableLabel">Available</span></span>
                   <span class="pct" id="occAvailable">—</span>
                 </li>
                 <li>
-                  <span class="left"><i class="swatch occ-unavailable"></i> Otherwise unavailable</span>
+                  <span class="left"><i class="swatch occ-unavailable"></i> <span id="occUnavailableLabel">Otherwise unavailable</span></span>
                   <span class="pct" id="occUnavailable">—</span>
                 </li>
               </ul>
@@ -970,7 +972,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=10"></script>
-  <script src="maslog-db.js?v=12"></script>
+  <script src="maslog-db.js?v=13"></script>
   <script>
     const revenueCurrency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", minimumFractionDigits: 0 });
     const revenueChart = new Chart(document.getElementById("revenueChart"), {
@@ -1212,14 +1214,34 @@
       }).join("");
     }
 
+    let occupancyRequest = 0;
+    let occupancySelection;
     async function refreshOccupancy() {
+      const request = ++occupancyRequest;
+      const { preset = "day", from, to } = document.querySelector("[data-date-range]")?.dataset || {};
+      const daily = preset === "day";
+      setText("occupancyDescription", daily
+        ? "Today at the resort. Unavailable includes walk-ins, pending holds, and disabled properties."
+        : "Properties with confirmed or completed online bookings by visit date in the selected range.");
+      setText("occAvailableLabel", daily ? "Available" : "Enabled, no online booking");
+      setText("occUnavailableLabel", daily ? "Otherwise unavailable" : "Disabled, no online booking");
+      const pie = document.getElementById("occupancyPie");
+      const selection = [preset, from, to].join(":");
+      if (selection !== occupancySelection) {
+        occupancySelection = selection;
+        setText("occupancySummary", "Loading property bookings…");
+        ["occBooked", "occAvailable", "occUnavailable"].forEach((id) => setText(id, "—"));
+        pie.style.backgroundImage = "";
+      }
       let counts;
       try {
         const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
-        counts = await MaslogDB.getTodayPropertyBookings(day);
+        counts = daily ? await MaslogDB.getTodayPropertyBookings(day)
+          : await MaslogDB.getPropertyBookingsForRange({ from, to });
       } catch {
         counts = null;
       }
+      if (request !== occupancyRequest) return;
 
       const values = counts ? [counts.booked, counts.available, counts.unavailable] : [];
       const total = values.reduce((sum, value) => sum + value, 0);
@@ -1228,11 +1250,10 @@
       ["occBooked", "occAvailable", "occUnavailable"].forEach((id, index) => {
         setText(id, values[index] ?? "—");
       });
-      const pie = document.getElementById("occupancyPie");
-      const bookedEnd = total ? counts.booked / total * 100 : 0;
-      const availableEnd = total ? (counts.booked + counts.available) / total * 100 : 0;
+      const bookedEnd = total ? counts.booked / total * 180 : 0;
+      const availableEnd = total ? (counts.booked + counts.available) / total * 180 : 0;
       pie.style.backgroundImage = total
-        ? `conic-gradient(#e5b600 0 ${bookedEnd}%, #08734f ${bookedEnd}% ${availableEnd}%, #c6383d ${availableEnd}% 100%)`
+        ? `conic-gradient(from -90deg at 50% 100%, #e5b600 0deg ${bookedEnd}deg, #08734f ${bookedEnd}deg ${availableEnd}deg, #c6383d ${availableEnd}deg 180deg, transparent 180deg)`
         : "";
     }
 
@@ -1264,6 +1285,7 @@
 
     document.querySelector("[data-date-range]")?.addEventListener("daterangechange", (e) => {
       renderRows(filteredTransactions(), "No transactions found for selected date range");
+      refreshOccupancy();
     });
 
     txBody.addEventListener("click", (event) => {

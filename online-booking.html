@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="date-range.css?v=2" />
   <script src="portal-nav.js?v=7" defer></script>
   <script src="staff-logout.js?v=2" defer></script>
-  <script src="date-range.js?v=2" defer></script>
+  <script src="date-range.js?v=3" defer></script>
   <style>
     .monitor-only { display: none !important; }
     #bookingBody .actions {
@@ -199,6 +199,7 @@
                 <option value="day">Day</option>
                 <option value="week">Week</option>
                 <option value="month">Month</option>
+                <option value="all">All Time</option>
                 <option value="custom">Custom</option>
               </select>
               <div class="date-range-custom">
@@ -356,6 +357,7 @@
 
     function getActiveRange() {
       const root = document.querySelector("[data-date-range]");
+      if (root?.dataset.preset === "all") return { from: null, to: null };
       let from = parseLocalDateKey(root?.dataset.from);
       let to = parseLocalDateKey(root?.dataset.to);
       if (!from || !to) {
@@ -680,5 +682,4 @@
   <script src="visitor-capacity.js"></script>
 </body>
 </html>
-
 

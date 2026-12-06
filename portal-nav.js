@@ -581,4 +581,3 @@
     if (getSavedSession()?.role !== "staff") location.replace("index.html");
   });
 })();
-

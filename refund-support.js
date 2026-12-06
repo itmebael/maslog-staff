@@ -8,8 +8,24 @@
   const showInbox = staff ? page === 'cancellations.html' : page === 'customer-service.html';
   const db = MaslogConfig.getClient();
   let active = null, busy = false, requests = [], messages = [];
-  let pendingOpen = null;
+  const conversationKey = staff && showInbox ? `maslog_staff_refund_conversation:${session.userId}` : null;
+  const drawer = staff && showInbox ? document.getElementById('refundInbox')?.closest('dialog') : null;
+  let pendingOpen = conversationKey ? localStorage.getItem(conversationKey) : null;
   let notices = [];
+  function openStaffConversation(request) {
+    active = String(request.id);
+    if (conversationKey) localStorage.setItem(conversationKey, active);
+    box.hidden = false;
+    if (drawer && !drawer.open) drawer.showModal();
+    box.querySelector('h2').textContent = `Refund conversation — ${request.bookings?.booking_code || request.booking_id}`;
+  }
+  drawer?.addEventListener('close', () => {
+    if (drawer.open) return;
+    active = null;
+    pendingOpen = null;
+    localStorage.removeItem(conversationKey);
+    box.hidden = true;
+  });
   function messagingIdentity() { return MaslogConfig.getSupportIdentity ? MaslogConfig.getSupportIdentity() : db.auth.getUser(); }
   const style = document.createElement('style');
   style.textContent = `
@@ -103,9 +119,8 @@
       if (busy) return;
       const request = requests.find(r => String(r.id) === String(event.detail?.requestId));
       if (!request) return;
-      active = String(request.id);
-      box.hidden = false;
-      box.querySelector('h2').textContent = `Refund conversation — ${request.bookings?.booking_code || request.booking_id}`;
+      pendingOpen = null;
+      openStaffConversation(request);
       box.querySelector('select').value = active;
       await renderConversation();
     });
@@ -306,6 +321,7 @@
       const result = await db.from('cancellation_requests').select('*,bookings(booking_code)').order('created_at', { ascending: false });
       if (result.error) throw result.error;
       requests = result.data || [];
+      if (staff && showInbox) window.dispatchEvent(new CustomEvent('maslog:refund-data', { detail: { requests } }));
       if (!staff && page === 'booking-detail.html') {
         const code = new URLSearchParams(location.search).get('id');
         const pending = requests.find(r => r.bookings?.booking_code === code && !r.confirmed_at);
@@ -323,16 +339,15 @@
       if (resultMessages.error) throw resultMessages.error;
       messages = resultMessages.data || [];
       updateBadges();
-      if (staff && showInbox) window.dispatchEvent(new CustomEvent('maslog:refund-data', { detail: { requests } }));
       if (box) {
         if (!staff && !requests.length) { await showStaffNotices();return; }
         if (!staff) { box.hidden = false;box.querySelector('h2').textContent = 'Messages from Maslog staff'; }
         if (!staff) box.querySelector('select').closest('label').hidden = requests.length < 2;
-        if (pendingOpen && requests.some(r => String(r.id) === pendingOpen)) {
-          active = pendingOpen;pendingOpen = null;box.hidden = false;
-          const opened = requests.find(r => String(r.id) === active);
-          box.querySelector('h2').textContent = `Refund conversation — ${opened.bookings?.booking_code || opened.booking_id}`;
-          box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const opened = pendingOpen && requests.find(r => String(r.id) === pendingOpen);
+        if (opened) {
+          pendingOpen = null;
+          openStaffConversation(opened);
+          if (!drawer) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
         const select = box.querySelector('select'); select.replaceChildren();
         requests.forEach(r => { const o = document.createElement('option'); o.value = r.id; o.textContent = `${r.bookings?.booking_code || r.booking_id} · ${r.confirmed_at ? 'Refund conversation' : 'Cancellation requested'}${messages.some(m => m.request_id === r.id && incoming(m)) ? ' · New message' : ''}`; select.append(o); });

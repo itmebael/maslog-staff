@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="date-range.css?v=2" />
   <script src="portal-nav.js?v=7" defer></script>
   <script src="staff-logout.js?v=2" defer></script>
-  <script src="date-range.js?v=2" defer></script>
+  <script src="date-range.js?v=3" defer></script>
   <link rel="stylesheet" href="staff-layout.css?v=6" />
   <style>
     .staff-layout .filters.history-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: start; gap: 1rem; }
@@ -84,6 +84,7 @@
                 <option value="day">Day</option>
                 <option value="week">Week</option>
                 <option value="month">Month</option>
+                <option value="all">All Time</option>
                 <option value="custom">Custom</option>
               </select>
               <div class="date-range-custom">
@@ -268,6 +269,7 @@
 
     function getActiveRange() {
       const root = document.querySelector("[data-date-range]");
+      if (root?.dataset.preset === "all") return { from: null, to: null };
       let from = parseLocalDateKey(root?.dataset.from);
       let to = parseLocalDateKey(root?.dataset.to);
       if (!from || !to) {
@@ -284,6 +286,7 @@
     }
 
     function isInActiveRange(tx) {
+      if (document.querySelector("[data-date-range]")?.dataset.preset === "all") return true;
       const reportDate = new URLSearchParams(location.search).get("date");
       const filterDate = historyDate(tx);
       if (reportDate) return dateKey(filterDate) === reportDate;

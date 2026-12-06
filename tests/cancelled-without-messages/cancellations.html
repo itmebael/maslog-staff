@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset="utf-8"></head><body><main><input id="cancellationSearch"><select id="cancellationStatus"><option value="all">All</option></select><p id="cancellationSummary"></p><p id="cancellationListError"></p><table><tbody id="cancellationRows"></tbody></table><div id="refundInbox"></div></main><pre id="result">RUNNING</pre><script>
 let fetched=0;
-window.MaslogDB={listAdminBookings:async()=>{fetched++;return [{id:42,code:'ONLINE-CANCELLED-42',customer:'Online customer',date:'2026-10-20',status:'cancelled',cancellationReason:'Customer cancelled'},{id:43,code:'ACTIVE-43',status:'confirmed'}]}};
+window.MaslogDB={listCancelledBookings:async()=>{fetched++;return [{id:42,code:'ONLINE-CANCELLED-42',customer:'Online customer',date:'2026-10-20',status:'cancelled',cancellationReason:'Customer cancelled'},{id:43,code:'ACTIVE-43',status:'confirmed'}]}};
 window.MaslogConfig={getSession:()=>({userId:2,role:'staff',email:'staff@example.test'}),getClient:()=>({auth:{getUser:async()=>({data:{user:null}})},from:()=>{throw Error('Message queries should not run without Auth')}})};
 window.setInterval=()=>0;Object.defineProperty(document,'hidden',{value:false});
 </script><script src="../../cancellations.js"></script><script src="../../refund-support.js"></script><script>
