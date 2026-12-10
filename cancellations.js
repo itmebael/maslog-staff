@@ -11,7 +11,6 @@
   const summary = document.getElementById('cancellationSummary');
   const listError = document.getElementById('cancellationListError');
   let rows = [], generation = 0, requests = [], loading = false;
-  const notified = new Set();
   function render() {
     const query = search.value.trim().toLowerCase();
     const filtered = rows.filter(row => (filter.value === 'all' || row.state === filter.value) &&
@@ -39,7 +38,6 @@
         });actions.append(open);
       } else {
         const confirm = document.createElement('button');confirm.type = 'button';confirm.textContent = 'Confirm cancellation';
-        if (notified.has(String(item.bookingId))) { confirm.disabled = true;confirm.textContent = 'Client notified'; }
         confirm.addEventListener('click', async () => {
           confirm.disabled = true;confirm.textContent = 'Sending to client…';
           const feedback = document.getElementById('cancellationListError');feedback.textContent = '';
@@ -47,11 +45,11 @@
             const client = MaslogConfig.getClient();
             const auth = await (MaslogConfig.getSupportIdentity ? MaslogConfig.getSupportIdentity() : client.auth.getUser());
             const portal = MaslogConfig.getSession();
-            if (auth.error || !auth.data?.user || !portal?.email || auth.data.user.email?.toLowerCase() !== portal.email.toLowerCase()) {
-              await MaslogDB.notifyCancelledBookingClient(item.bookingId);
-              notified.add(String(item.bookingId));
-              confirm.textContent = 'Client notified';
-              document.getElementById('cancellationSummary').textContent = 'Cancellation notification and refund instructions sent to the client.';
+            if (auth.error && !['AuthSessionMissingError', 'session_not_found'].includes(auth.error.name) && auth.error.code !== 'session_not_found') throw auth.error;
+            if (!auth.data?.user || !portal?.email || auth.data.user.email?.toLowerCase() !== portal.email.toLowerCase()) {
+              confirm.disabled = false;
+              confirm.textContent = 'Confirm cancellation';
+              window.dispatchEvent(new CustomEvent('maslog:refund-recover', { detail: { resume: () => confirm.click() } }));
               return;
             }
             const { data, error } = await client.rpc('start_booking_refund', { booking: item.bookingId });

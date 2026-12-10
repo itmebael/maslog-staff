@@ -23,6 +23,7 @@
     if (drawer.open) return;
     active = null;
     pendingOpen = null;
+    afterRecovery = null;
     localStorage.removeItem(conversationKey);
     box.hidden = true;
   });
@@ -51,6 +52,9 @@
     .refund-message button{margin-top:12px;font-size:12px;min-height:38px}
     .refund-support form{border-top:1px solid #e8eee9;margin-top:8px;padding-top:18px;display:grid;gap:16px}
     .refund-support form[hidden]{display:none}
+    .refund-support form.refund-session:not([hidden]){display:grid;grid-template-columns:1fr;gap:10px;padding:16px}
+    .refund-session label,.refund-session input{display:block;width:100%}
+    .refund-support .refund-session>button{grid-column:auto;grid-row:auto}
     .refund-support label{display:grid;gap:8px;font-size:13px;font-weight:600;line-height:1.5}
     .refund-support label[hidden]{display:none}
     .refund-support .attachment-hint{font-size:11px;font-weight:400;color:#78877d;line-height:1.5}
@@ -95,6 +99,63 @@
     @media(max-width:380px){.refund-support{padding:0}.refund-message{max-width:94%;padding:11px 12px}.refund-messages{padding:16px 12px}.refund-support form{padding:12px;gap:6px}}
   `;
   document.head.append(style);
+  function showSessionRecovery({ preserveNotices = false } = {}) {
+    if (!box) return;
+    box.hidden = false;
+    if (staff && drawer && !drawer.open) drawer.showModal();
+    box.querySelector('form').hidden = true;
+    box.querySelector('[data-confirm]').hidden = true;
+    if (!preserveNotices) box.querySelector('.refund-messages').replaceChildren();
+    sessionRecovery.hidden = false;
+  }
+
+  let sessionRecovery;
+  let afterRecovery;
+  function addSessionRecovery() {
+    sessionRecovery = document.createElement('form');
+    sessionRecovery.className = 'refund-session';
+    sessionRecovery.hidden = true;
+    sessionRecovery.innerHTML = '<label>Confirm your password to open private refund messages<input type="password" required maxlength="1024" autocomplete="current-password"></label><button type="submit">Continue</button><p role="alert"></p>';
+    box.append(sessionRecovery);
+    sessionRecovery.addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = sessionRecovery.querySelector('button');
+      if (button.disabled) return;
+      const input = sessionRecovery.querySelector('input');
+      const feedback = sessionRecovery.querySelector('[role=alert]');
+      const sameAccount = current => current && String(current.userId) === String(session.userId) &&
+        current.role === session.role && current.email?.toLowerCase() === session.email?.toLowerCase();
+      button.disabled = true;
+      feedback.textContent = '';
+      try {
+        if (!sameAccount(MaslogConfig.getSession())) throw new Error('Your account changed. Reload this page.');
+        const result = await db.rpc('portal_password_login', {
+          email_input: session.email, password_input: input.value, role_input: session.role,
+        });
+        if (result.error) throw result.error;
+        if (!sameAccount(result.data) || !result.data.supportToken || !sameAccount(MaslogConfig.getSession())) {
+          throw new Error('Could not restore this account’s session.');
+        }
+        MaslogConfig.saveSession({ ...MaslogConfig.getSession(), ...result.data });
+        Object.assign(session, result.data);
+        sessionRecovery.hidden = true;
+        if (afterRecovery) {
+          const resume = afterRecovery;
+          afterRecovery = null;
+          resume();
+        }
+        if (refreshing) refreshAfterRecovery = true;
+        else await refresh();
+      } catch (error) {
+        feedback.textContent = error.message || 'Could not verify your password. Try again.';
+      } finally {
+        input.value = '';
+        button.disabled = false;
+      }
+    });
+  }
+
+
   let box;
   if (showInbox) {
     box = document.createElement('section');
@@ -111,18 +172,19 @@
       box.querySelector('select').closest('label').hidden = true;
       box.querySelector('[data-summary]').hidden = true;
     }
+    addSessionRecovery();
     window.addEventListener('maslog:refund-started', event => {
       pendingOpen = String(event.detail.requestId);
       refresh();
     });
-    window.addEventListener('maslog:refund-select', async event => {
+    window.addEventListener('maslog:refund-recover', event => {
+      afterRecovery = event.detail?.resume;
+      showSessionRecovery();
+    });
+    window.addEventListener('maslog:refund-select', event => {
       if (busy) return;
-      const request = requests.find(r => String(r.id) === String(event.detail?.requestId));
-      if (!request) return;
-      pendingOpen = null;
-      openStaffConversation(request);
-      box.querySelector('select').value = active;
-      await renderConversation();
+      pendingOpen = String(event.detail.requestId);
+      refresh();
     });
     box.querySelector('select').addEventListener('change', async e => {
       active = e.target.value;
@@ -144,13 +206,16 @@
       const form = e.target, text = form.querySelector('textarea').value.trim(), file = form.querySelector('input').files[0];
       if (!text && !file) return;
       await action(async () => {
+        const auth = await messagingIdentity();
+        if (auth.error && !['AuthSessionMissingError', 'session_not_found'].includes(auth.error.name) && auth.error.code !== 'session_not_found') throw auth.error;
+        const user = auth.data?.user;
+        if (!user || user.email?.toLowerCase() !== session.email?.toLowerCase()) {
+          showSessionRecovery({ preserveNotices: String(active).startsWith('notice:') });
+          return;
+        }
         if (String(active).startsWith('notice:')) {
-          const notice = notices.find(n => `notice:${n.id}` === active);
+          const notice = notices.find(n => 'notice:' + n.id === active);
           const code = /^Cancellation confirmed:\s*(.+)$/i.exec(notice?.title || '')?.[1];
-          const auth = await messagingIdentity();
-          if (!auth.data?.user || auth.data.user.email?.toLowerCase() !== session.email?.toLowerCase()) {
-            throw new Error('Please sign in again to send a private reply or upload documents.');
-          }
           if (!code) throw new Error('The booking reference is missing. Please contact staff using the details below.');
           const opened = await db.rpc('open_client_refund_conversation', { code });
           if (opened.error) throw opened.error;
@@ -160,8 +225,6 @@
         if (file) {
           const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
           if (!extensions[file.type] || file.size > 5 * 1024 * 1024) throw new Error('Choose a JPG, PNG, WebP or PDF up to 5 MB.');
-          const { data, error } = await messagingIdentity();
-          if (error || !data.user) throw new Error('Sign in again to upload documents.');
           if (session.supportToken) {
             const payload = await new Promise((resolve, reject) => {
               const reader = new FileReader();
@@ -173,7 +236,7 @@
             if (uploaded.error) throw uploaded.error;
             path = uploaded.data;
           } else {
-            path = `${data.user.id}/${active}/${crypto.randomUUID()}.${extensions[file.type]}`;
+            path = `${user.id}/${active}/${crypto.randomUUID()}.${extensions[file.type]}`;
             const uploaded = await db.storage.from('refund-attachments').upload(path, file, { contentType: file.type });
             if (uploaded.error) throw uploaded.error;
           }
@@ -265,6 +328,7 @@
     }
   }
   let refreshing = false;
+  let refreshAfterRecovery = false;
   async function showStaffNotices() {
     updateBadges();
     if (!box) return;
@@ -307,17 +371,13 @@
         updateBadges();
       }
       const auth = await messagingIdentity();
+      if (auth.error && !['AuthSessionMissingError', 'session_not_found'].includes(auth.error.name) && auth.error.code !== 'session_not_found') throw auth.error;
       if (!auth.data?.user || auth.data.user.email?.toLowerCase() !== session.email?.toLowerCase()) {
-        if (!staff) { await showStaffNotices();return; }
-        if (box) {
-          if (staff) box.hidden = true;
-          box.querySelector('form').hidden = true;
-          box.querySelector('[data-confirm]').hidden = true;
-          box.querySelector('.refund-messages').replaceChildren();
-          box.querySelector('[data-summary]').textContent = 'Log out and sign in again to load your messages.';
-        }
+        if (!staff && notices.length) await showStaffNotices();
+        if (!staff || pendingOpen || active || drawer?.open) showSessionRecovery({ preserveNotices: !staff && notices.length > 0 });
         return;
       }
+      if (sessionRecovery) sessionRecovery.hidden = true;
       const result = await db.from('cancellation_requests').select('*,bookings(booking_code)').order('created_at', { ascending: false });
       if (result.error) throw result.error;
       requests = result.data || [];
@@ -360,7 +420,13 @@
     } catch (e) {
       if (!staff && notices.length) { await showStaffNotices();return; }
       if (box) box.querySelector('[role=alert]').textContent = `Could not load support: ${e.message || 'Please retry.'}`;
-    } finally { refreshing = false; }
+    } finally {
+      refreshing = false;
+      if (refreshAfterRecovery) {
+        refreshAfterRecovery = false;
+        refresh();
+      }
+    }
   }
   refresh();
   setInterval(() => { if (!busy) refresh(); }, 15000);
