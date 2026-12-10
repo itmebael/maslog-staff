@@ -1640,7 +1640,8 @@
   db.getTodayPropertyBookings = async function (day) {
     const [{ data: properties, error: propertyError }, { data: bookings, error: bookingError }, reservations] = await Promise.all([
       sb().from("staff_properties").select("id, is_available"),
-      sb().from("bookings").select("property_id").eq("booking_date", day).eq("property_released", false).in("booking_status", ["confirmed", "completed"]),
+      sb().from("bookings").select("property_id").eq("booking_date", day)
+        .not("property_id", "is", null).in("booking_status", ["confirmed", "completed"]),
       db.listResourceAvailability(day),
     ]);
     if (propertyError) throw propertyError;

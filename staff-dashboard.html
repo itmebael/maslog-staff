@@ -497,10 +497,9 @@
 
     .occupancy-pie {
       width: min(180px, 100%);
-      aspect-ratio: 2 / 1;
+      aspect-ratio: 1;
       margin: 1rem auto;
-      border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-      border-bottom: 2px solid #526475;
+      border-radius: 50%;
       background: #edf1f4;
     }
 
@@ -917,7 +916,7 @@
             <div class="card-head">
               <div>
                 <h3>Online Property Bookings</h3>
-                <p id="occupancyDescription">Today at the resort. Unavailable includes walk-ins, pending holds, and disabled properties.</p>
+                <p id="occupancyDescription">Each property counts once if it had a confirmed or completed online booking today, including released rentals.</p>
               </div>
             </div>
             <div>
@@ -929,11 +928,11 @@
                   <span class="pct" id="occBooked">—</span>
                 </li>
                 <li>
-                  <span class="left"><i class="swatch occ-available"></i> <span id="occAvailableLabel">Available</span></span>
+                  <span class="left"><i class="swatch occ-available"></i> <span id="occAvailableLabel">Available, no online booking</span></span>
                   <span class="pct" id="occAvailable">—</span>
                 </li>
                 <li>
-                  <span class="left"><i class="swatch occ-unavailable"></i> <span id="occUnavailableLabel">Otherwise unavailable</span></span>
+                  <span class="left"><i class="swatch occ-unavailable"></i> <span id="occUnavailableLabel">Unavailable, no confirmed online booking</span></span>
                   <span class="pct" id="occUnavailable">—</span>
                 </li>
               </ul>
@@ -1221,10 +1220,10 @@
       const { preset = "day", from, to } = document.querySelector("[data-date-range]")?.dataset || {};
       const daily = preset === "day";
       setText("occupancyDescription", daily
-        ? "Today at the resort. Unavailable includes walk-ins, pending holds, and disabled properties."
-        : "Properties with confirmed or completed online bookings by visit date in the selected range.");
-      setText("occAvailableLabel", daily ? "Available" : "Enabled, no online booking");
-      setText("occUnavailableLabel", daily ? "Otherwise unavailable" : "Disabled, no online booking");
+        ? "Each property counts once if it had a confirmed or completed online booking today, including released rentals."
+        : "Each property counts once if it had a confirmed or completed online booking in the selected visit dates, including released rentals.");
+      setText("occAvailableLabel", daily ? "Available, no online booking" : "Enabled, no online booking");
+      setText("occUnavailableLabel", daily ? "Unavailable, no confirmed online booking" : "Disabled, no online booking");
       const pie = document.getElementById("occupancyPie");
       const selection = [preset, from, to].join(":");
       if (selection !== occupancySelection) {
@@ -1250,10 +1249,10 @@
       ["occBooked", "occAvailable", "occUnavailable"].forEach((id, index) => {
         setText(id, values[index] ?? "—");
       });
-      const bookedEnd = total ? counts.booked / total * 180 : 0;
-      const availableEnd = total ? (counts.booked + counts.available) / total * 180 : 0;
+      const bookedEnd = total ? counts.booked / total * 100 : 0;
+      const availableEnd = total ? (counts.booked + counts.available) / total * 100 : 0;
       pie.style.backgroundImage = total
-        ? `conic-gradient(from -90deg at 50% 100%, #e5b600 0deg ${bookedEnd}deg, #08734f ${bookedEnd}deg ${availableEnd}deg, #c6383d ${availableEnd}deg 180deg, transparent 180deg)`
+        ? `conic-gradient(#e5b600 0% ${bookedEnd}%, #08734f ${bookedEnd}% ${availableEnd}%, #c6383d ${availableEnd}% 100%)`
         : "";
     }
 
@@ -1307,6 +1306,3 @@
   <script src="visitor-capacity.js"></script>
 </body>
 </html>
-
-
-

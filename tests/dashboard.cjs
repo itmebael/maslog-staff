@@ -1,4 +1,4 @@
-﻿const fs = require('fs'), vm = require('vm'), assert = require('node:assert/strict');
+const fs = require('fs'), vm = require('vm'), assert = require('node:assert/strict');
 const html = fs.readFileSync('staff-dashboard.html', 'utf8');
 const totals = new Map();
 const context = {
@@ -47,6 +47,7 @@ const db = {
 const properties = [1, 2, 3, 4, 5].map(id => ({ id, is_available: id !== 5 }));
 const bookingQuery = {
  eq(column, value) { filters.set(column, value); return this; },
+ not(column, operator, value) { filters.set(column, [operator, value]); return this; },
  in() { return { data: [{ property_id: 4 }, { property_id: 4 }] }; },
 };
 const sb = () => ({
@@ -61,13 +62,14 @@ const refreshStart = html.indexOf('    let occupancyRequest =');
 vm.runInContext(html.slice(refreshStart, html.indexOf('    async function loadDashboardTransactions', refreshStart)), context);
 (async () => {
  await context.refreshOccupancy();
- assert.equal(filters.get('property_released'), false);
+ assert.equal(filters.has('property_released'), false);
+ assert.deepEqual(filters.get('property_id'), ['is', null]);
  assert.equal(totals.get('occupancySummary'), '1 of 5 properties booked online');
- assert.equal(pie.style.backgroundImage, 'conic-gradient(from -90deg at 50% 100%, #e5b600 0deg 36deg, #08734f 36deg 108deg, #c6383d 108deg 180deg, transparent 180deg)');
+ assert.equal(pie.style.backgroundImage, 'conic-gradient(#e5b600 0% 20%, #08734f 20% 60%, #c6383d 60% 100%)');
  db.getTodayPropertyBookings = async () => ({ booked: 0, available: 3, unavailable: 1 });
  await context.refreshOccupancy();
  assert.equal(totals.get('occupancySummary'), '0 of 4 properties booked online');
- assert.equal(pie.style.backgroundImage, 'conic-gradient(from -90deg at 50% 100%, #e5b600 0deg 0deg, #08734f 0deg 135deg, #c6383d 135deg 180deg, transparent 180deg)');
+ assert.equal(pie.style.backgroundImage, 'conic-gradient(#e5b600 0% 0%, #08734f 0% 75%, #c6383d 75% 100%)');
  db.getTodayPropertyBookings = async () => ({ booked: 0, available: 0, unavailable: 0 });
  await context.refreshOccupancy();
  assert.equal(totals.get('occupancySummary'), 'No properties listed');
@@ -84,5 +86,5 @@ vm.runInContext(html.slice(refreshStart, html.indexOf('    async function loadDa
  await context.refreshOccupancy();
  assert.equal(totals.get('occupancySummary'), '2 of 4 properties booked online');
  assert.equal(totals.get('occAvailableLabel'), 'Enabled, no online booking');
- console.log('PASS: property availability categories, release filter, empty state, and error state');
+ console.log('PASS: property availability categories, released booking inclusion, empty state, and error state');
 })().catch(error => { console.error(error); process.exitCode = 1; });
