@@ -11,6 +11,29 @@
   const summary = document.getElementById('cancellationSummary');
   const listError = document.getElementById('cancellationListError');
   let rows = [], generation = 0, requests = [], loading = false;
+  // Bookings and refund requests refresh independently. A successful confirmation is final.
+  const confirmed = new Map();
+  function cacheKey(bookingId) {
+    const session = window.MaslogConfig?.getSession?.();
+    const account = session?.userId || session?.email;
+    return account && 'maslog:confirmed:' + account + ':' + bookingId;
+  }
+  function rememberConfirmation(bookingId, requestId) {
+    confirmed.set(String(bookingId), requestId);
+    const key = cacheKey(bookingId);
+    try { if (key) sessionStorage.setItem(key, String(requestId)); } catch {}
+  }
+  function applyConfirmation(row) {
+    let id = confirmed.get(String(row.bookingId));
+    if (!id) {
+      const key = cacheKey(row.bookingId);
+      try { if (key) id = sessionStorage.getItem(key); } catch {}
+    }
+    if (id && (!row.requestId || String(row.requestId) === String(id))) {
+      row.requestId = row.requestId || id;
+      row.state = 'cancelled';
+    }
+  }
   function render() {
     const query = search.value.trim().toLowerCase();
     const filtered = rows.filter(row => (filter.value === 'all' || row.state === filter.value) &&
@@ -63,6 +86,9 @@
               throw error;
             }
             if (!data) throw new Error('The conversation could not be opened. Please retry.');
+            rememberConfirmation(item.bookingId, data);
+            rows.forEach(applyConfirmation);
+            render();
             window.dispatchEvent(new CustomEvent('maslog:refund-started', { detail: { requestId: data } }));
             window.dispatchEvent(new Event('maslog:booking-status-changed'));
             document.getElementById('cancellationSummary').textContent = 'Cancellation confirmed. Refund instructions sent to the client.';
@@ -91,6 +117,9 @@
         MaslogDB.listCancelledBookings({ signal: controller.signal }),
       ]);
       if (current !== generation) return;
+      for (const request of requests) {
+        if (request.confirmed_at && request.id) rememberConfirmation(request.booking_id, request.id);
+      }
       const byBooking = new Map(requests.map(r => [String(r.booking_id), r]));
       const included = new Set();
       rows = bookings.filter(b => byBooking.has(String(b.id)) || ['cancelled', 'canceled', 'rejected'].includes(String(b.status).toLowerCase())).map(b => {
@@ -100,6 +129,7 @@
           state: request && !request.confirmed_at ? 'requested' : 'cancelled', requestId: request?.id };
       });
       for (const r of requests.filter(r => !included.has(String(r.id)))) rows.push({ bookingId: r.booking_id, code: r.bookings?.booking_code || String(r.booking_id), customer: '', date: '', reason: r.reason, state: r.confirmed_at ? 'cancelled' : 'requested', requestId: r.id });
+      rows.forEach(applyConfirmation);
       listError.textContent = '';
       render();
     } catch (error) {

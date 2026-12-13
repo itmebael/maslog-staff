@@ -53,8 +53,18 @@
     .refund-support form{border-top:1px solid #e8eee9;margin-top:8px;padding-top:18px;display:grid;gap:16px}
     .refund-support form[hidden]{display:none}
     .refund-support form.refund-session:not([hidden]){display:grid;grid-template-columns:1fr;gap:10px;padding:16px}
-    .refund-session label,.refund-session input{display:block;width:100%}
-    .refund-support .refund-session>button{grid-column:auto;grid-row:auto}
+    .staff-chat:has(.refund-session:not([hidden])) .refund-messages{display:none}
+    .refund-support .refund-session label{min-width:0;grid-template-columns:minmax(0,1fr)}
+    .refund-support .refund-session input[type=password]{
+      box-sizing:border-box;width:100%;min-width:0;min-height:46px;padding:10px 14px;
+      border:1px solid #91ab9c;border-radius:12px;background:#fff;color:#173f2c;
+      font:inherit;font-weight:400;font-size:16px;line-height:1.5
+    }
+    .refund-support .refund-session input[type=password]:focus{
+      border-color:#08783c;outline:2px solid #08783c;outline-offset:1px
+    }
+    .refund-support .refund-session>button{grid-column:auto;grid-row:auto;width:100%}
+    .refund-session [role=alert]:empty{display:none}
     .refund-support label{display:grid;gap:8px;font-size:13px;font-weight:600;line-height:1.5}
     .refund-support label[hidden]{display:none}
     .refund-support .attachment-hint{font-size:11px;font-weight:400;color:#78877d;line-height:1.5}
