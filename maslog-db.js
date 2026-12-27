@@ -1739,7 +1739,7 @@
           bookedAt: b.createdAt,
           date: b.checkedInAt || b.reviewedAt || b.createdAt,
           type: b.propertyName,
-          status: ["cancelled", "rejected", "no_show"].includes(String(b.status).toLowerCase()) ? b.status
+          status: ["cancelled", "canceled", "rejected", "no_show", "refunded", "voided"].includes(String(b.status).toLowerCase()) ? b.status
             : String(b.paymentStatus).toLowerCase() === "refunded" ? "refunded"
             : ["confirmed", "completed", "approved"].includes(String(b.status).toLowerCase())
               ? (b.checkedInAt ? "completed" : b.status)
@@ -1772,17 +1772,20 @@
   db.revenueAmount = (row) => {
     const source = String(row.source || "").toLowerCase();
     const status = String(row.status || "").toLowerCase();
-    if (["cancelled", "rejected", "no_show", "refunded"].includes(status)) return 0;
+    if (["cancelled", "canceled", "rejected", "no_show", "refunded", "voided"].includes(status)) return 0;
     if (source === "online booking") {
       const paymentStatus = String(row.paymentStatus || "").toLowerCase();
+      if (paymentStatus === "refunded") return 0;
+      if (paymentStatus === "partial") return Number(row.amountPaid || 0);
       if (status === "completed") return Number(row.amountPaid || row.total || 0);
       if (paymentStatus === "paid") return Number(row.amountPaid ?? row.total ?? 0);
-      if (paymentStatus === "partial") return Number(row.amountPaid || 0);
       return 0;
     }
     return status === "completed" ? Number(row.total || 0) : 0;
   };
   db.isRevenueTransaction = (row) => db.revenueAmount(row) > 0;
+
+  db.totalCollected = (rows) => rows.reduce((sum, row) => sum + db.revenueAmount(row), 0);
 
   db.listStaffTransactions = async function () {
     const userId = MaslogConfig.getSession()?.userId;
@@ -1887,6 +1890,7 @@
 
 // Shared cancellation inbox and unread support indicators.
 (function () {
+  if (typeof document === "undefined") return;
   function loadRefundSupport() {
     const script = document.createElement('script');
     script.src = 'refund-support.js?v=14';
