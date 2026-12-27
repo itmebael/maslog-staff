@@ -78,7 +78,7 @@
             <input id="txQuery" type="search" placeholder="MS-2026-0001" />
           </div>
           <div class="filter-field date-range-field" data-date-range data-default="day">
-            <label for="staffHistoryDateRange">Booked On Date Range</label>
+            <label for="staffHistoryDateRange">Transaction Date Range</label>
             <div class="date-range">
               <select id="staffHistoryDateRange" data-preset-select aria-label="Date range">
                 <option value="day">Day</option>
@@ -128,6 +128,7 @@
             <div class="stat-icon orange" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8M8 8h5M8 16h5"/></svg></div>
             <p class="label">Total Collected</p>
             <p class="value" id="statTotalTx">PHP 0</p>
+            <small id="filteredCollected" hidden></small>
           </article>
         </section>
 
@@ -142,7 +143,7 @@
                   <th>Receipt ID</th>
                   <th>Customer</th>
                   <th>Source</th>
-                  <th>Amount</th>
+                  <th>Collected</th>
                   <th>Status</th>
                   <th>Action</th>
                 </tr>
@@ -209,7 +210,7 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=10"></script>
-  <script src="maslog-db.js?v=12"></script>
+  <script src="maslog-db.js?v=15"></script>
   <script>
     const txBody = document.getElementById("txHistoryBody");
     const txQuery = document.getElementById("txQuery");
@@ -222,7 +223,7 @@
     const transactionsPerPage = 5;
     const session = MaslogConfig.getSession();
     const isStaffSession = session?.role === "staff";
-    let adminTransactions = [];
+    let staffTransactions = [];
     let transactionPage = 0;
 
     function money(n) {
@@ -270,29 +271,16 @@
     function getActiveRange() {
       const root = document.querySelector("[data-date-range]");
       if (root?.dataset.preset === "all") return { from: null, to: null };
-      let from = parseLocalDateKey(root?.dataset.from);
-      let to = parseLocalDateKey(root?.dataset.to);
-      if (!from || !to) {
-        const now = new Date();
-        from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        to = new Date(from);
-      }
+      const from = parseLocalDateKey(root?.dataset.from);
+      const to = parseLocalDateKey(root?.dataset.to);
       if (to) to.setHours(23, 59, 59, 999);
       return { from, to };
     }
 
-    function historyDate(tx) {
-      return tx.source === "Online Booking" ? tx.bookedAt : tx.date;
-    }
-
     function isInActiveRange(tx) {
-      if (document.querySelector("[data-date-range]")?.dataset.preset === "all") return true;
-      const reportDate = new URLSearchParams(location.search).get("date");
-      const filterDate = historyDate(tx);
-      if (reportDate) return dateKey(filterDate) === reportDate;
       const { from, to } = getActiveRange();
       if (!from || !to) return true;
-      const d = parseLocalDateKey(dateKey(filterDate));
+      const d = parseLocalDateKey(dateKey(tx.date));
       return !!d && d >= from && d <= to;
     }
 
@@ -300,13 +288,13 @@
       document.getElementById("statAllTx").textContent = list.length;
       document.getElementById("statOnlineTx").textContent = list.filter((t) => t.source === "Online Booking").length;
       document.getElementById("statWalkInTx").textContent = list.filter((t) => t.source === "Walk-in").length;
-      document.getElementById("statTotalTx").textContent = money(list.reduce((sum, t) => sum + MaslogDB.revenueAmount(t), 0));
+      document.getElementById("statTotalTx").textContent = money(MaslogDB.totalCollected(list));
     }
 
     function getFilteredTransactions() {
       const q = String(txQuery.value || headerSearch?.value || "").trim().toLowerCase();
       const source = txType.value.toLowerCase();
-      return adminTransactions.filter((t) => {
+      return staffTransactions.filter((t) => {
         const text = [t.code, t.customer, t.source, t.type, t.status].join(" ").toLowerCase();
         const matchesText = !q || text.includes(q);
         const matchesSource = source === "all type" || t.source.toLowerCase() === source;
@@ -316,7 +304,11 @@
 
     function renderTransactions() {
       const filtered = getFilteredTransactions();
-      updateTxStats(filtered);
+      const rangeRows = staffTransactions.filter(isInActiveRange);
+      updateTxStats(rangeRows);
+      const subtotal = document.getElementById("filteredCollected");
+      subtotal.hidden = filtered.length === rangeRows.length;
+      subtotal.textContent = subtotal.hidden ? "" : "Filtered results: " + money(totalEarnings(filtered));
 
       const lastPage = Math.max(0, Math.ceil(filtered.length / transactionsPerPage) - 1);
       transactionPage = Math.min(transactionPage, lastPage);
@@ -340,12 +332,12 @@
           ? `${receiptId.slice(0, 8)}\u2026${receiptId.slice(-5)}`
           : receiptId;
         return `
-        <tr data-date="${dateKey(historyDate(t))}">
-          <td>${dateTimeLabel(historyDate(t))}</td>
+        <tr data-date="${dateKey(t.date)}">
+          <td>${dateTimeLabel(t.date)}</td>
           <td><span class="link-id" title="${receiptId}">${shortReceiptId}</span></td>
           <td>${t.customer || ""}</td>
           <td><span class="tag ${tagClass(t.source, t.status)}">${t.source}</span></td>
-          <td>${money(t.total)}</td>
+          <td>${money(MaslogDB.revenueAmount(t))}</td>
           <td><span class="tag ${tagClass(t.source, t.status)}">${t.status || ""}</span></td>
           <td>${t.source === "Walk-in" && String(t.status).toLowerCase() === "completed" && (!isStaffSession || String(t.staffUserId) === String(session?.userId))
             ? `<button type="button" class="btn-void-transaction" data-id="${Number(t.id)}" data-code="${String(t.code || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">Void</button>`
@@ -366,7 +358,7 @@
     const exportPreview = document.getElementById("exportPreview");
 
     function totalEarnings(rows) {
-      return rows.reduce((sum, t) => sum + MaslogDB.revenueAmount(t), 0);
+      return MaslogDB.totalCollected(rows);
     }
 
     function showExportPreview() {
@@ -383,7 +375,7 @@
     function exportTable(rows, preview = false) {
       const tableRows = rows.map((t) => `
         <tr>
-          <td>${excelCell(dateTimeLabel(historyDate(t)))}</td>
+          <td>${excelCell(dateTimeLabel(t.date))}</td>
           <td>${excelCell(t.code)}</td>
           <td>${excelCell(t.customer)}</td>
           <td>${excelCell(t.source)}</td>
@@ -459,8 +451,8 @@
 
     async function initTransactionMonitor() {
       try {
-        adminTransactions = await MaslogDB.listAdminTransactions();
-        updateTxStats(adminTransactions);
+        staffTransactions = await MaslogDB.listStaffTransactions();
+
         renderTransactions();
       } catch (err) {
         txBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#b42318;padding:1.2rem;">${err.message || "Failed to load transaction history"}</td></tr>`;
@@ -471,4 +463,3 @@
   </script>
 </body>
 </html>
-
