@@ -955,7 +955,7 @@
                   <th>Transaction ID</th>
                   <th>Customer</th>
                   <th>Type</th>
-                  <th>Amount</th>
+                  <th>Collected</th>
                   <th>Status</th>
                   <th>QR Code</th>
                   <th>Action</th>
@@ -971,7 +971,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=10"></script>
-  <script src="maslog-db.js?v=13"></script>
+  <script src="maslog-db.js?v=15"></script>
   <script>
     const revenueCurrency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", minimumFractionDigits: 0 });
     const revenueChart = new Chart(document.getElementById("revenueChart"), {
@@ -1068,6 +1068,7 @@
 
     function getActiveRange() {
       const root = document.querySelector("[data-date-range]");
+      if (root?.dataset.preset === "all") return { from: null, to: null };
       const from = parseLocalDateKey(root?.dataset.from);
       const to = parseLocalDateKey(root?.dataset.to);
       if (to) to.setHours(23, 59, 59, 999);
@@ -1089,11 +1090,6 @@
       });
     }
 
-    function isRevenueStatus(status) {
-      const s = String(status || "").toLowerCase();
-      return ["paid", "confirmed", "approved", "completed"].includes(s);
-    }
-
     function filteredQrVerifications() {
       const { from, to } = getActiveRange();
       return (dashboardQrVerifications || []).filter((q) => {
@@ -1109,8 +1105,8 @@
     }
 
     function updateStats(list) {
-      const revenueRows = list.filter((t) => isRevenueStatus(t.status));
-      const totalRevenue = revenueRows.reduce((sum, t) => sum + Number(t.total || 0), 0);
+      const revenueRows = list.filter(MaslogDB.isRevenueTransaction);
+      const totalRevenue = MaslogDB.totalCollected(list);
       const entranceTotal = revenueRows.reduce((sum, t) => sum + Number(t.entranceTotal || 0), 0);
       const propertyTotal = revenueRows.reduce((sum, t) => sum + Number(t.propertyTotal || 0), 0);
       const visitors = revenueRows.reduce((sum, t) => sum + Number(t.visitorCount || 0), 0);
@@ -1118,7 +1114,7 @@
       const qrRows = filteredQrVerifications();
 
       setText("statTotalRevenue", money(totalRevenue));
-      setText("statTotalMeta", `${revenueRows.length} completed / approved transaction${revenueRows.length === 1 ? "" : "s"}`);
+      setText("statTotalMeta", `${revenueRows.length} transaction${revenueRows.length === 1 ? "" : "s"} with collections`);
       setText("statAdjustments", `Tax / discounts / other adjustments: ${money(totalRevenue - entranceTotal - propertyTotal)}`);
       setText("statEntranceFees", money(entranceTotal));
       setText("statVisitors", `${visitors.toLocaleString("en-PH")} Visitor${visitors === 1 ? "" : "s"}`);
@@ -1129,7 +1125,7 @@
     }
 
     function updateRevenueChart(list) {
-      const revenueRows = list.filter((t) => isRevenueStatus(t.status));
+      const revenueRows = list.filter(MaslogDB.isRevenueTransaction);
       const activePeriod = document.querySelector(".toggle button.active")?.dataset.period || "weekly";
       function bucketKey(value) {
         const d = parseLocalDateKey(dateKey(value));
@@ -1153,7 +1149,7 @@
         if (!key) return;
         if (!buckets.has(key)) buckets.set(key, [0, 0, 0]);
         const values = buckets.get(key);
-        values[0] += Number(t.total || 0);
+        values[0] += MaslogDB.revenueAmount(t);
         values[1] += Number(t.entranceTotal || 0);
         values[2] += Number(t.propertyTotal || 0);
       });
@@ -1205,7 +1201,7 @@
               </div>
             </td>
             <td><span class="tag ${cls}">${t.source || ""}</span></td>
-            <td>${money(t.total)}</td>
+            <td>${money(MaslogDB.revenueAmount(t))}</td>
             <td><span class="tag ${cls}">${t.status || ""}</span></td>
             <td><span class="qr-cell">${t.code || "-"}</span></td>
             <td><div class="actions"><button type="button" data-code="${encodeURIComponent(t.code)}" title="View" aria-label="View"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div></td>
